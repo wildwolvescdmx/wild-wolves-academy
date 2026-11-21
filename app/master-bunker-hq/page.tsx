@@ -839,28 +839,30 @@ function MasterBunkerHQContent() {
             <h1 className="text-2xl sm:text-3xl font-black uppercase text-white mt-1 tracking-tight">Panel Central de Dirección</h1>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full flex flex-wrap items-center gap-2 pt-2 sm:pt-0">
           <DemoRoleSwitcher currentRole="superadmin" variant="header" />
           <button
             onClick={() => {
               setAdminAdjustInitialData(null);
               setAdminAdjustModalOpen(true);
             }}
-            className="flex items-center gap-2 text-xs bg-gradient-to-r from-orange-600 to-amber-600 hover:brightness-110 text-white px-4 py-2.5 rounded-xl font-black transition cursor-pointer shadow-lg shadow-orange-600/30"
+            className="flex items-center gap-1.5 text-xs bg-gradient-to-r from-orange-600 to-amber-600 hover:brightness-110 text-white px-3.5 py-2.5 rounded-xl font-black transition cursor-pointer shadow-lg shadow-orange-600/30 shrink-0"
           >
-            <Settings className="w-3.5 h-3.5" /> Ajuste Manual de Registros
+            <Settings className="w-3.5 h-3.5" /> 
+            <span>Ajuste de Registros</span>
           </button>
           <button
             onClick={fetchDashboardData}
-            className="flex items-center gap-2 text-xs bg-[#161b26] border border-zinc-700 px-4 py-2.5 rounded-xl text-zinc-300 hover:text-white transition cursor-pointer font-bold"
+            className="flex items-center gap-1.5 text-xs bg-[#161b26] border border-zinc-700 px-3.5 py-2.5 rounded-xl text-zinc-300 hover:text-white transition cursor-pointer font-bold shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Actualizar
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> 
+            <span>Actualizar</span>
           </button>
           <a
             href="/"
-            className="flex items-center gap-2 text-xs bg-zinc-800 border border-zinc-700 px-4 py-2.5 rounded-xl text-zinc-300 hover:text-white transition font-bold"
+            className="flex items-center gap-1.5 text-xs bg-zinc-800 border border-zinc-700 px-3.5 py-2.5 rounded-xl text-zinc-300 hover:text-white transition font-bold shrink-0"
           >
-            Salir al Sitio
+            <span>Salir al Sitio</span>
           </a>
           <button
             onClick={async () => {

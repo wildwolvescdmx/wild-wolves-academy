@@ -145,25 +145,25 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 bg-[#09090b]/95 backdrop-blur-md border-b border-[#27272a] text-white shadow-lg font-sans w-full max-w-full overflow-x-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           
           {/* Logo / Marca */}
-          <Link href="/" className="flex items-center space-x-2.5 sm:space-x-3 group shrink-0">
-            <div className="relative w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
+          <Link href="/" className="flex items-center space-x-2 sm:space-x-3 group shrink-0 min-w-0">
+            <div className="relative w-8 h-8 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
               <Image
                 src="/logo-official.png"
                 alt="Wild Wolves Logo"
-                width={44}
-                height={44}
+                width={40}
+                height={40}
                 className="object-contain group-hover:scale-105 transition"
                 priority
               />
             </div>
-            <div>
-              <span className="font-black text-base sm:text-lg tracking-wide block leading-none">
+            <div className="min-w-0">
+              <span className="font-black text-sm sm:text-lg tracking-wide block leading-none truncate">
                 Wild Wolves <span className="text-[#d1fe17]">CDMX</span>
               </span>
-              <span className="text-[10px] text-zinc-400 font-mono">Carmen Serdán OS</span>
+              <span className="text-[9px] sm:text-[10px] text-zinc-400 font-mono block truncate">Carmen Serdán OS</span>
             </div>
           </Link>
 
@@ -194,16 +194,18 @@ export function Navbar() {
 
           {/* Acceso Móvil / Estado Rápido y Switch Demo */}
           <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+            {/* Píldora Demo visible en Navbar de forma compacta */}
+            <DemoModeToggle variant="navbar" className="scale-90 sm:scale-100 origin-right" />
+
             {!currentUserEmail ? (
               <Link
                 href="/login"
-                className="text-xs font-bold bg-[#d1fe17] text-black px-3 py-1.5 rounded-xl transition shadow-md shadow-lime-950/40"
+                className="hidden sm:inline-flex text-xs font-bold bg-[#d1fe17] text-black px-3 py-1.5 rounded-xl transition shadow-md shadow-lime-950/40"
               >
                 Iniciar Sesión
               </Link>
             ) : (
               <div className="flex items-center gap-2">
-                <DemoModeToggle variant="navbar" className="hidden sm:inline-flex" />
                 <button
                   type="button"
                   onClick={handleGlobalSignOut}
@@ -227,7 +229,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden p-2 rounded-xl bg-[#18181b] border border-[#27272a] text-zinc-300 hover:text-[#d1fe17] hover:border-[#d1fe17]/40 transition min-w-[40px] min-h-[40px] flex items-center justify-center shrink-0 active:scale-95"
+              className="md:hidden p-2 rounded-xl bg-[#18181b] border border-[#27272a] text-zinc-300 hover:text-[#d1fe17] hover:border-[#d1fe17]/40 transition min-w-[38px] min-h-[38px] flex items-center justify-center shrink-0 active:scale-95 cursor-pointer"
               aria-label="Abrir menú de navegación lateral"
             >
               <Menu className="w-5 h-5" />

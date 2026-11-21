@@ -3195,10 +3195,6 @@ function StudentDashboardContent() {
         studentName={profile?.full_name}
         isProSubscriber={isEffectivePro}
       />
-
-      {/* INTERRUPTOR FLOTANTE DE MODO DEMO PARA ATLETAS Y COACH */}
-      <DemoModeToggle variant="floating" />
-
     </div>
   );
 }

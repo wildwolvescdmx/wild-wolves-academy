@@ -134,45 +134,97 @@ export default function DemoRoleSwitcher({
 
   if (variant === "header") {
     return (
-      <div className="relative">
+      <>
         <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-900/60 to-indigo-900/60 border border-purple-500/40 text-purple-200 text-xs font-bold hover:brightness-125 transition cursor-pointer shadow-lg shadow-purple-950/40"
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-purple-900/60 to-indigo-900/60 border border-purple-500/40 text-purple-200 text-xs font-bold hover:brightness-125 transition cursor-pointer shadow-lg shadow-purple-950/40 shrink-0"
         >
-          <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-          <span className="hidden sm:inline">Modo Demo:</span>
-          <span>{currentConfig.label.split(" ")[1]}</span>
-          <ChevronDown className="w-3 h-3 text-purple-300" />
+          <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse shrink-0" />
+          <span className="font-extrabold text-white">Búnker</span>
+          <span className="text-[10px] text-purple-300 font-normal">({currentConfig.label.split(" ")[1] || "Demo"})</span>
+          <ChevronDown className="w-3 h-3 text-purple-300 shrink-0" />
         </button>
 
+        {/* Modal Responsivo Centrado / Bottom Sheet en Móvil (100% libre de desbordes laterales) */}
         {isOpen && (
-          <div className="absolute right-0 mt-2 w-72 bg-[#0c101a] border border-zinc-700 rounded-2xl shadow-2xl p-2 z-50 space-y-1 backdrop-blur-xl animate-fade-in">
-            <div className="px-3 py-2 border-b border-zinc-800 text-[10px] font-mono text-zinc-400 uppercase tracking-wider font-bold">
-              Alternar Rol de Demostración
-            </div>
-            {rolesConfig.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => handleSelectRole(r)}
-                className={`w-full text-left px-3 py-2.5 rounded-xl text-xs transition flex items-start gap-2.5 cursor-pointer ${
-                  activeDemo === r.id
-                    ? "bg-purple-600/20 text-white border border-purple-500/40"
-                    : "hover:bg-zinc-800/60 text-zinc-300"
-                }`}
-              >
-                <span className="text-base">{r.icon}</span>
-                <div className="flex-1">
-                  <div className="font-bold flex items-center justify-between">
-                    <span>{r.label}</span>
-                    {activeDemo === r.id && <Check className="w-3.5 h-3.5 text-purple-400" />}
+          <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
+            {/* Backdrop oscuro con blur */}
+            <div 
+              onClick={() => setIsOpen(false)}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity" 
+            />
+
+            {/* Modal Card / Bottom Sheet */}
+            <div className="relative w-full sm:max-w-md bg-[#121215] border-t sm:border border-[#27272a] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl z-10 space-y-3 font-sans text-white max-h-[85vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-3 border-b border-[#27272a]">
+                <div className="flex items-center gap-2">
+                  <span className="p-1.5 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    <Eye className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-white">
+                      Alternar Rol / Espacio de Trabajo
+                    </h3>
+                    <p className="text-[10px] text-zinc-400 font-mono">
+                      Selecciona una vista para recorrer el sistema en vivo
+                    </p>
                   </div>
-                  <p className="text-[10px] text-zinc-400 line-clamp-1">{r.description}</p>
                 </div>
-              </button>
-            ))}
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Lista de Opciones como Tarjetas Full-Width Multilínea */}
+              <div className="space-y-2 pt-1">
+                {rolesConfig.map((r) => {
+                  const isSelected = activeDemo === r.id;
+
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => handleSelectRole(r)}
+                      disabled={switching}
+                      className={`w-full text-left p-3.5 rounded-2xl transition flex items-start gap-3 cursor-pointer border ${
+                        isSelected
+                          ? "bg-purple-600/20 border-purple-500/60 shadow-lg shadow-purple-950/40"
+                          : "bg-[#09090b] border-[#27272a] hover:border-zinc-700 hover:bg-zinc-900/50"
+                      }`}
+                    >
+                      <div className="text-2xl shrink-0 pt-0.5">{r.icon}</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-xs text-white tracking-tight">
+                            {r.label}
+                          </span>
+                          {isSelected && (
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/30 text-purple-300 border border-purple-500/40 text-[9px] font-mono font-bold shrink-0 flex items-center gap-1">
+                              <Check className="w-3 h-3" /> Activo
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug whitespace-normal break-words">
+                          {r.description}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="text-[10px] font-mono text-zinc-500 text-center pt-2 border-t border-[#27272a]">
+                • Sesión simulada segura sin alterar registros de producción •
+              </div>
+            </div>
           </div>
         )}
-      </div>
+      </>
     );
   }
 
