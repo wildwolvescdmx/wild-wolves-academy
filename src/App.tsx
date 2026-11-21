@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { 
   Flame, 
   Target, 
@@ -25,7 +26,15 @@ import ClubModule from './modules/club/ClubModule';
 
 export default function WildWolvesPWAApp() {
   const store = useWildWolvesStore();
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<MainTabType>('club');
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'cancha' || tabParam === 'entrenos' || tabParam === 'partidos' || tabParam === 'club') {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
 
   const divisions: (Division | 'Todas')[] = ['Todas', 'Juvenil', 'Varonil', 'Femenil'];
 

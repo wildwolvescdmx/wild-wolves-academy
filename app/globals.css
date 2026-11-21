@@ -6,11 +6,18 @@
   --foreground-rgb: 244, 244, 245;
 }
 
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
 body {
   color: rgb(var(--foreground-rgb));
-  background-color: #0a0e17;
+  background-color: #09090b;
   font-feature-settings: "rlig" 1, "calt" 1;
-  overflow-x: hidden;
 }
 
 /* Regla de oro para evitar desbordes o imágenes gigantes */

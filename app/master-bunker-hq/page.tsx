@@ -31,7 +31,8 @@ import {
   Settings,
   Film,
   KeyRound,
-  LogOut
+  LogOut,
+  Target
 } from "lucide-react";
 import AttendanceTracker from "@/components/AttendanceTracker";
 import CourtAttendanceCommand from "@/components/CourtAttendanceCommand";
@@ -48,6 +49,8 @@ import { Home } from "lucide-react";
 import TacticalAIAssistant from "@/components/TacticalAIAssistant";
 import MasterAICockpit from "@/components/MasterAICockpit";
 import TacticalRadarAlerts from "@/components/TacticalRadarAlerts";
+import CanchaModule from "@/src/modules/cancha/CanchaModule";
+import { SEED_PLAYERS } from "@/src/store/useWildWolvesStore";
 import WhatsAppHubCRM from "@/components/WhatsAppHubCRM";
 import ExpensesManager from "@/components/ExpensesManager";
 import SecurityBackupManager from "@/components/SecurityBackupManager";
@@ -71,7 +74,7 @@ function MasterBunkerHQContent() {
   const [secretKey, setSecretKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [adminLabel, setAdminLabel] = useState("COACH RICARDO • FUNDADOR & DIRECTOR GENERAL");
-  const [activeTab, setActiveTab] = useState<"attendance" | "finance" | "roster_community" | "security_sentinel" | "smart_placement" | "roster_becas" | "retroactivo" | "test_day" | "home_training" | "guardians" | "coaches" | "whatsapp_crm" | "video_approval" | "activation_codes">("attendance");
+  const [activeTab, setActiveTab] = useState<"attendance" | "shot_ai" | "finance" | "roster_community" | "security_sentinel" | "smart_placement" | "roster_becas" | "retroactivo" | "test_day" | "home_training" | "guardians" | "coaches" | "whatsapp_crm" | "video_approval" | "activation_codes">("attendance");
   const [rosterSubView, setRosterSubView] = useState<"all_roster" | "guardians" | "smart_placement" | "whatsapp" | "staff_coaches">("all_roster");
   const [attendanceSubView, setAttendanceSubView] = useState<"command" | "historical" | "combine" | "test_day_ovr">("command");
   const [selectedAthleteForTestDay, setSelectedAthleteForTestDay] = useState<string>("");
@@ -916,8 +919,8 @@ function MasterBunkerHQContent() {
         <MasterAICockpit />
       </div>
 
-      {/* PESTAÑAS PRINCIPALES DE GESTIÓN: 6 GRANDES CENTROS DE MANDO TÁCTICOS */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 my-6 border-b border-zinc-800 pb-4">
+      {/* PESTAÑAS PRINCIPALES DE GESTIÓN: 7 GRANDES CENTROS DE MANDO TÁCTICOS */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 my-6 border-b border-zinc-800 pb-4">
         {/* HUB 1: DUELA & ASISTENCIA */}
         <button
           onClick={() => setActiveTab("attendance")}
@@ -932,7 +935,21 @@ function MasterBunkerHQContent() {
           <span className="text-[9px] text-zinc-300 font-normal">Pase 1-Tap • Asistencia</span>
         </button>
 
-        {/* HUB 2: FINANZAS & CAJA */}
+        {/* HUB 2: TIRO IA & MAPA DE CALOR (TARJETA 2 BENTO RECUPERADA Y PULIDA) */}
+        <button
+          onClick={() => setActiveTab("shot_ai")}
+          className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
+            activeTab === "shot_ai"
+              ? "bg-[#d1fe17] text-black border-[#d1fe17] shadow-lg shadow-lime-500/30 font-black"
+              : "bg-[#10141e] text-zinc-400 hover:text-white border-zinc-800 hover:border-zinc-700"
+          }`}
+        >
+          <Target className="w-5 h-5 text-[#d1fe17]" />
+          <span className="uppercase tracking-tight text-[11px] font-black">2. Tiro IA & Calor</span>
+          <span className="text-[9px] text-zinc-400 font-normal">Análisis Duela • Efectivos/Fallos</span>
+        </button>
+
+        {/* HUB 3: FINANZAS & CAJA */}
         <button
           onClick={() => setActiveTab("finance")}
           className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
@@ -942,11 +959,11 @@ function MasterBunkerHQContent() {
           }`}
         >
           <DollarSign className="w-5 h-5 text-emerald-400" />
-          <span className="uppercase tracking-tight text-[11px] font-black">2. Finanzas & Caja</span>
+          <span className="uppercase tracking-tight text-[11px] font-black">3. Finanzas & Caja</span>
           <span className="text-[9px] text-zinc-300 font-normal">Cobros • Abonos • Deudores</span>
         </button>
 
-        {/* HUB 3: ATLETAS & COMUNIDAD */}
+        {/* HUB 4: ATLETAS & COMUNIDAD */}
         <button
           onClick={() => setActiveTab("roster_community")}
           className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
@@ -956,11 +973,11 @@ function MasterBunkerHQContent() {
           }`}
         >
           <Users className="w-5 h-5 text-purple-300" />
-          <span className="uppercase tracking-tight text-[11px] font-black">3. Roster & Familias</span>
+          <span className="uppercase tracking-tight text-[11px] font-black">4. Roster & Familias</span>
           <span className="text-[9px] text-zinc-300 font-normal">Atletas • WhatsApp • Tutores</span>
         </button>
 
-        {/* HUB 4: SEGURIDAD, RESPALDOS & CENTINELA */}
+        {/* HUB 5: SEGURIDAD, RESPALDOS & CENTINELA */}
         <button
           onClick={() => setActiveTab("security_sentinel")}
           className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
@@ -970,11 +987,11 @@ function MasterBunkerHQContent() {
           }`}
         >
           <ShieldAlert className="w-5 h-5 text-amber-400" />
-          <span className="uppercase tracking-tight text-[11px] font-black">4. Respaldos & IA</span>
+          <span className="uppercase tracking-tight text-[11px] font-black">5. Respaldos & IA</span>
           <span className="text-[9px] text-zinc-300 font-normal">Copias JSON • Anti-Hackeo</span>
         </button>
 
-        {/* HUB 5: MODERACIÓN VIDEOTECA IA */}
+        {/* HUB 6: MODERACIÓN VIDEOTECA IA */}
         <button
           onClick={() => setActiveTab("video_approval")}
           className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
@@ -984,11 +1001,11 @@ function MasterBunkerHQContent() {
           }`}
         >
           <Film className="w-5 h-5 text-red-400" />
-          <span className="uppercase tracking-tight text-[11px] font-black">5. Videoteca IA</span>
+          <span className="uppercase tracking-tight text-[11px] font-black">6. Videoteca IA</span>
           <span className="text-[9px] text-zinc-300 font-normal">Moderación • Curriculum</span>
         </button>
 
-        {/* HUB 6: FOLIOS Y CÓDIGOS DE ACTIVACIÓN 30 DÍAS */}
+        {/* HUB 7: FOLIOS Y CÓDIGOS DE ACTIVACIÓN 30 DÍAS */}
         <button
           onClick={() => setActiveTab("activation_codes")}
           className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
@@ -998,7 +1015,7 @@ function MasterBunkerHQContent() {
           }`}
         >
           <KeyRound className="w-5 h-5 text-amber-400" />
-          <span className="uppercase tracking-tight text-[11px] font-black">6. Folios & Planes</span>
+          <span className="uppercase tracking-tight text-[11px] font-black">7. Folios & Planes</span>
           <span className="text-[9px] text-zinc-300 font-normal">Generador 30 Días • Cupón</span>
         </button>
       </div>
@@ -1091,6 +1108,36 @@ function MasterBunkerHQContent() {
               </div>
             )}
           </ErrorBoundary>
+        </div>
+      )}
+
+      {activeTab === "shot_ai" && (
+        <div className="space-y-4 animate-fade-in">
+          <div className="bg-[#121622] border border-[#d1fe17]/40 rounded-3xl p-5 shadow-2xl">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b border-zinc-800 gap-2">
+              <div>
+                <span className="text-[10px] font-mono font-bold text-[#d1fe17] uppercase tracking-wider block">
+                  ESTUDIO DE TIRO IA • ANÁLISIS DE CANCHA 14 ZONAS FIBA
+                </span>
+                <h3 className="text-base font-black text-white uppercase tracking-tight">
+                  Calibración de Duela, Tiros Efectivos vs. Fallados &amp; Biomecánica
+                </h3>
+              </div>
+              <Link
+                href="/pwa?tab=cancha"
+                className="px-4 py-2 rounded-xl bg-[#d1fe17] text-black font-extrabold text-xs flex items-center gap-1.5 transition shadow-[0_0_15px_rgba(209,254,23,0.3)] hover:brightness-110 active:scale-95"
+              >
+                <Target className="w-4 h-4" />
+                <span>Abrir en Visor Completo PWA</span>
+              </Link>
+            </div>
+            <div className="mt-4">
+              <CanchaModule
+                players={SEED_PLAYERS}
+                onRecordSession={() => {}}
+              />
+            </div>
+          </div>
         </div>
       )}
 
@@ -1512,9 +1559,6 @@ function MasterBunkerHQContent() {
         }}
         initialData={adminAdjustInitialData}
       />
-      <ErrorBoundary fallbackTitle="Asistente Táctico en Pausa">
-        <TacticalAIAssistant />
-      </ErrorBoundary>
     </>
   );
 }

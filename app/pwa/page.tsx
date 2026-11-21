@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import WildWolvesPWAApp from '@/src/App';
 
@@ -16,5 +17,13 @@ export const metadata: Metadata = {
 };
 
 export default function PWAPage() {
-  return <WildWolvesPWAApp />;
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#09090b] flex items-center justify-center text-[#d1fe17] font-mono text-xs">
+        Cargando Wild Wolves CDMX OS...
+      </div>
+    }>
+      <WildWolvesPWAApp />
+    </Suspense>
+  );
 }
