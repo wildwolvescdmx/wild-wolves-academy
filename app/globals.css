@@ -91,3 +91,60 @@ img, svg, video {
   }
 }
 
+/* Impresión optimizada para Informe Completo PDF (window.print()) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0b0f19 !important;
+    overflow: visible !important;
+    height: auto !important;
+    width: auto !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-surface {
+    background: #ffffff !important;
+    color: #0b0f19 !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .print-text-dark {
+    color: #0b0f19 !important;
+  }
+
+  .print-text-muted {
+    color: #475569 !important;
+  }
+
+  .print-break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  table.print-table th,
+  table.print-table td {
+    color: #0b0f19 !important;
+    border-color: #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
+

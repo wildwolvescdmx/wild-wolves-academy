@@ -1,8 +1,11 @@
+// app/api/sync-offline-tests/route.ts
+// Sistema Inmunológico — Hardened: JWT-only auth (coach or admin required)
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { evaluarSeguridadPeticion } from '@/lib/lobo-centinela-guard';
+import { verifyCoachOrAdmin } from '@/lib/security/verifySession';
 
-function getAdminSupabase() {
+function getServiceSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dgzuttxfmrfcgsceczql.supabase.co";
   const serviceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -26,6 +29,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: sec.razon, code: sec.codigoBloqueo }, { status: 403 });
     }
 
+    // Strict JWT session verification — only coach or admin can sync offline test records
+    const session = await verifyCoachOrAdmin();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Acceso no autorizado: Se requiere sesión de Coach o Administrador verificada." },
+        { status: 401 }
+      );
+    }
+
     const list = Array.isArray(body) ? body : (body.records || []);
 
     if (!Array.isArray(list) || list.length === 0) {
@@ -35,7 +47,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabaseAdmin = getAdminSupabase();
+    const supabaseAdmin = getServiceSupabase();
 
     const summary = {
       processed: 0,
@@ -86,8 +98,6 @@ export async function POST(request: Request) {
       const linesSec = r.lines_round_trip_seconds ? Number(r.lines_round_trip_seconds) : null;
       const sprintSec = r.sprint_100m_seconds ? Number(r.sprint_100m_seconds) : null;
 
-      // Función para mapear a los valores permitidos por el check constraint de Supabase:
-      // ('iniciacion_adaptacion', 'formativo_desarrollo', 'competitivo_elite')
       const mapCheckLevel = (ovr: number, tier?: string) => {
         const t = (tier || '').toLowerCase();
         if (ovr >= 70 || t.includes('elite') || t.includes('alfa') || t.includes('leyenda') || t.includes('competitivo')) {
@@ -110,7 +120,7 @@ export async function POST(request: Request) {
         })
         .eq('id', studentId);
 
-      // 2. Tabla detailed_test_records (adaptada a las columnas reales del esquema)
+      // 2. Tabla detailed_test_records
       const { error: testErr } = await supabaseAdmin.from('detailed_test_records').upsert({
         student_id: studentId,
         evaluation_date: evaluationDate,
@@ -132,7 +142,7 @@ export async function POST(request: Request) {
         console.warn(`Aviso detailed_test_records para ${athleteName}:`, testErr.message);
       }
 
-      // 3. Tabla basketball_skills_logs (Shot Science / Zonas de tiro reales)
+      // 3. Tabla basketball_skills_logs (Shot Science / Zonas canónicas spot_*)
       const spotCornerLeft = Number(r.spot_corner_left ?? 3);
       const spotWingLeft = Number(r.spot_wing_left ?? 3);
       const spotTopKey = Number(r.spot_top_key ?? 4);
@@ -167,7 +177,7 @@ export async function POST(request: Request) {
         console.warn(`Aviso basketball_skills_logs para ${athleteName}:`, skillsErr.message);
       }
 
-      // 4. Tabla physical_training_logs (Cuerda, Resistencia y Fuerza)
+      // 4. Tabla physical_training_logs
       const { error: phyErr } = await supabaseAdmin.from('physical_training_logs').insert({
         student_id: studentId,
         training_date: evaluationDate,
@@ -192,7 +202,7 @@ export async function POST(request: Request) {
         console.warn(`Aviso physical_training_logs para ${athleteName}:`, phyErr.message);
       }
 
-      // 5. Tabla student_earned_badges (Medallas e Insignias)
+      // 5. Tabla student_earned_badges
       if (Array.isArray(r.earned_badges) && r.earned_badges.length > 0) {
         const badgeRows = r.earned_badges.map((b: { badge_name: string; badge_tier?: string; badge_key?: string; badge_title?: string }) => ({
           student_id: studentId,

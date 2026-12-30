@@ -1,0 +1,27 @@
+{
+  "name": "Wild Wolves CDMX — Carmen Serdán OS",
+  "short_name": "Wild Wolves",
+  "description": "Plataforma Táctica de Alto Rendimiento, Análisis Biomecánico y Live Tracking Carmen Serdán",
+  "start_url": "/pwa",
+  "id": "/pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "any",
+  "categories": ["sports", "fitness", "productivity"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

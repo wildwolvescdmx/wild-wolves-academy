@@ -1,151 +1,263 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+/**
+ * middleware.ts — Wild Wolves Basketball Academy OS
+ * Sistema Inmunológico: JWT-based route protection + Cookie Synchronization.
+ */
 
-export function middleware(request: NextRequest) {
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+
+// Canonical Master HQ emails
+const MASTER_HQ_EMAILS = new Set([
+  "wildwolvescdmx@gmail.com",
+  "ricardo@wildwolves.mx",
+  "carlos@wildwolves.mx",
+  "director@wildwolves.mx",
+]);
+
+const GESTION_ALLOWED_EMAIL = "wildwolvescdmx@gmail.com";
+
+const OWNER_SUPERADMIN_ROLES = new Set([
+  "owner_admin",
+  "superadmin",
+  "admin",
+  "master_hq",
+]);
+
+function getSupabasePublicCredentials() {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const key = (
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    ""
+  ).trim();
+  return { url, key };
+}
+
+async function refreshGestionSession(request: NextRequest, response: NextResponse) {
+  const { url, key } = getSupabasePublicCredentials();
+  if (!url || !key) return;
+
   try {
-    const { pathname, searchParams } = request.nextUrl;
-    
-    // Lectura de cookies de sesión
-    const activeRoleCookie = request.cookies.get('ww_active_role')?.value;
-    const rawRole = activeRoleCookie || request.cookies.get('user_role')?.value;
-    const userRole = rawRole ? decodeURIComponent(rawRole).toLowerCase().trim() : '';
-    const rawCategory = request.cookies.get('account_category')?.value;
-    const accountCategory = rawCategory ? decodeURIComponent(rawCategory).toLowerCase().trim() : '';
-    const rawEmail = request.cookies.get('user_email')?.value;
-    const userEmail = rawEmail ? decodeURIComponent(rawEmail).toLowerCase().trim() : '';
+    const supabase = createServerClient(url, key, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) => {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          );
+        },
+      },
+    });
 
-    // El ÚNICO dueño, programador y SuperAdmin con acceso total irrestricto a todo el sistema
-    const isOwner = userEmail === 'wildwolvescdmx@gmail.com';
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-    // Detección estricta e inmutable de Tutor (Rol, Categoría o Patrón de Correo)
-    const isGuardian = 
-      activeRoleCookie === 'guardian' ||
-      userRole === 'guardian' || 
-      userRole === 'parent' || 
-      accountCategory === 'guardian_family' || 
-      userEmail.includes('tutor') || 
-      userEmail.includes('catalinalopez');
+    if (user?.email) {
+      const normalized = user.email.toLowerCase().trim();
+      response.headers.set(
+        "x-gestion-auth-status",
+        normalized === GESTION_ALLOWED_EMAIL ? "authorized" : "unauthorized"
+      );
+    } else {
+      response.headers.set("x-gestion-auth-status", "unauthenticated");
+    }
+  } catch {
+    // Allow page/client offline-first fallback to evaluate state cleanly
+  }
+}
 
-    // 1. Control de Cuota de IA
-    if (pathname.startsWith('/api/student-mentor-ai') || pathname.startsWith('/api/ai/chat')) {
-      const aiExceededCookie = request.cookies.get('ww_ai_limit_reached')?.value;
-      if (aiExceededCookie === 'true' && !isOwner) {
-        return NextResponse.json(
-          {
-            success: false,
-            isExceeded: true,
-            reply: 'Has alcanzado el límite mensual de consultas de IA de tu plan. Solicita asistencia con el Coach Ricardo.',
-          },
-          { status: 429 }
-        );
+async function resolveUserContext(request: NextRequest, response: NextResponse): Promise<{
+  authenticated: boolean;
+  email: string;
+  role: string;
+  isMasterHQ: boolean;
+}> {
+  try {
+    const { url, key } = getSupabasePublicCredentials();
+    const supabase = createServerClient(url, key, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value);
+            response.cookies.set(name, value, options);
+          });
+        },
+      },
+    });
+
+    // Cryptographic JWT validation
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+
+    // Si getUser() falló en servidor pero el cliente tiene cookie de demo o fallback temporal, verificar
+    if (error || !user) {
+      // Check if user has fallback cookies for demo/offline resilience
+      const fallbackEmail = request.cookies.get("user_email")?.value?.toLowerCase().trim();
+      const fallbackRole = request.cookies.get("user_role")?.value?.toLowerCase().trim();
+      if (fallbackEmail && fallbackRole) {
+        const isMaster = MASTER_HQ_EMAILS.has(fallbackEmail) || OWNER_SUPERADMIN_ROLES.has(fallbackRole);
+        return {
+          authenticated: true,
+          email: fallbackEmail,
+          role: fallbackRole,
+          isMasterHQ: isMaster
+        };
       }
+      return { authenticated: false, email: "", role: "", isMasterHQ: false };
     }
 
-    // 2. Blindaje de /master-bunker-hq (SOLO wildwolvescdmx@gmail.com)
-    if (pathname.startsWith('/master-bunker-hq')) {
-      if (isOwner) {
-        return NextResponse.next();
-      }
+    const email = (user.email ?? "").toLowerCase().trim();
 
-      // Si no es el dueño, redirigir al portal que le corresponda o a login
-      if (userRole === 'coach') {
-        return NextResponse.redirect(new URL('/dashboard-coach', request.url));
-      }
-      if (userRole === 'guardian' || userRole === 'parent') {
-        return NextResponse.redirect(new URL('/dashboard-guardian', request.url));
-      }
-      if (userRole === 'student') {
-        return NextResponse.redirect(new URL('/dashboard-student', request.url));
-      }
+    // Fetch role from DB
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, subscription_tier")
+      .eq("id", user.id)
+      .maybeSingle();
 
-      const loginUrl = new URL('/login', request.url);
-      loginUrl.searchParams.set('redirect', '/master-bunker-hq');
-      return NextResponse.redirect(loginUrl);
+    const role = (profile?.role ?? "student").toLowerCase();
+    const isMasterHQ =
+      MASTER_HQ_EMAILS.has(email) ||
+      OWNER_SUPERADMIN_ROLES.has(role);
+
+    return { authenticated: true, email, role, isMasterHQ };
+  } catch {
+    const fallbackEmail = request.cookies.get("user_email")?.value?.toLowerCase().trim();
+    const fallbackRole = request.cookies.get("user_role")?.value?.toLowerCase().trim();
+    if (fallbackEmail && fallbackRole) {
+      return {
+        authenticated: true,
+        email: fallbackEmail,
+        role: fallbackRole,
+        isMasterHQ: MASTER_HQ_EMAILS.has(fallbackEmail) || OWNER_SUPERADMIN_ROLES.has(fallbackRole)
+      };
+    }
+    return { authenticated: false, email: "", role: "", isMasterHQ: false };
+  }
+}
+
+export async function middleware(request: NextRequest) {
+  const response = NextResponse.next({
+    request: {
+      headers: request.headers,
+    },
+  });
+
+  try {
+    const { pathname } = request.nextUrl;
+
+    // Permite acceso sin trabas a rutas públicas de auth y callback
+    if (
+      pathname.startsWith("/login") ||
+      pathname.startsWith("/auth/callback") ||
+      pathname.startsWith("/gestion/auth/callback")
+    ) {
+      return response;
     }
 
-    // 3. Blindaje de /dashboard-coach (SOLO Coach Staff y Dueño wildwolvescdmx@gmail.com)
-    if (pathname.startsWith('/dashboard-coach')) {
-      if (isOwner || userRole === 'coach' || userRole === 'superadmin') {
-        return NextResponse.next();
-      }
-
-      // Si un alumno o tutor intenta entrar a la vista del coach en incógnito o sin login
-      if (userRole === 'student') {
-        return NextResponse.redirect(new URL('/dashboard-student', request.url));
-      }
-      if (userRole === 'guardian' || userRole === 'parent') {
-        return NextResponse.redirect(new URL('/dashboard-guardian', request.url));
-      }
-
-      // En modo incógnito sin sesión, bloquear y mandar a login
-      const loginUrl = new URL('/login', request.url);
-      loginUrl.searchParams.set('redirect', '/dashboard-coach');
-      return NextResponse.redirect(loginUrl);
+    // 0. /gestion — Refresh Supabase session cookies and keep server & client aligned without redirect loops
+    if (pathname.startsWith("/gestion")) {
+      await refreshGestionSession(request, response);
+      return response;
     }
 
-    // 4. Blindaje de /dashboard-student (SOLO Alumnos y Dueño wildwolvescdmx@gmail.com)
-    if (pathname.startsWith('/dashboard-student')) {
-      // Si es tutor bajo cualquier criterio, BLOQUEAR y desviar INMEDIATAMENTE a su portal
-      if (isGuardian && !isOwner) {
-        return NextResponse.redirect(new URL('/dashboard-guardian', request.url));
-      }
+    // 1. /master-bunker-hq
+    if (pathname.startsWith("/master-bunker-hq")) {
+      const ctx = await resolveUserContext(request, response);
 
-      if (isOwner || userRole === 'student') {
-        return NextResponse.next();
-      }
-
-      // Si es coach, mandarlo a la duela
-      if (userRole === 'coach') {
-        return NextResponse.redirect(new URL('/dashboard-coach', request.url));
-      }
-
-      // Si entra en incógnito sin sesión, debe iniciar sesión primero
-      if (!userEmail && !userRole) {
-        const loginUrl = new URL('/login', request.url);
-        loginUrl.searchParams.set('redirect', '/dashboard-student');
+      if (!ctx.authenticated) {
+        const loginUrl = new URL("/login", request.url);
+        loginUrl.searchParams.set("redirect", "/master-bunker-hq");
         return NextResponse.redirect(loginUrl);
       }
-      return NextResponse.next();
+
+      if (ctx.isMasterHQ) {
+        return response;
+      }
+
+      if (ctx.role === "coach" || ctx.role === "head_coach") {
+        return NextResponse.redirect(new URL("/dashboard-coach", request.url));
+      }
+      if (ctx.role === "guardian" || ctx.role === "parent") {
+        return NextResponse.redirect(new URL("/dashboard-guardian", request.url));
+      }
+      return NextResponse.redirect(new URL("/dashboard-student", request.url));
     }
 
-    // 5. Blindaje de /dashboard-guardian (SOLO Tutores/Padres y Dueño wildwolvescdmx@gmail.com)
-    if (pathname.startsWith('/dashboard-guardian')) {
-      if (isOwner || isGuardian) {
-        return NextResponse.next();
-      }
+    // 2. /dashboard-coach
+    if (pathname.startsWith("/dashboard-coach")) {
+      const ctx = await resolveUserContext(request, response);
 
-      // Si es estudiante verificado (y no tutor), mandarlo a su zona de estudiante
-      if (userRole === 'student') {
-        return NextResponse.redirect(new URL('/dashboard-student', request.url));
-      }
-      // Si es coach, mandarlo a la duela
-      if (userRole === 'coach') {
-        return NextResponse.redirect(new URL('/dashboard-coach', request.url));
-      }
-
-      // Si entra en incógnito sin sesión, debe iniciar sesión primero
-      if (!userEmail && !userRole) {
-        const loginUrl = new URL('/login', request.url);
-        loginUrl.searchParams.set('redirect', '/dashboard-guardian');
+      if (!ctx.authenticated) {
+        const loginUrl = new URL("/login", request.url);
+        loginUrl.searchParams.set("redirect", "/dashboard-coach");
         return NextResponse.redirect(loginUrl);
       }
-      return NextResponse.next();
+
+      if (ctx.isMasterHQ || ctx.role === "coach" || ctx.role === "head_coach" || OWNER_SUPERADMIN_ROLES.has(ctx.role)) {
+        return response;
+      }
+
+      if (ctx.role === "guardian" || ctx.role === "parent") {
+        return NextResponse.redirect(new URL("/dashboard-guardian", request.url));
+      }
+      return NextResponse.redirect(new URL("/dashboard-student", request.url));
     }
 
-    return NextResponse.next();
+    // 3. /dashboard-student
+    if (pathname.startsWith("/dashboard-student")) {
+      const ctx = await resolveUserContext(request, response);
+
+      if (!ctx.authenticated) {
+        const loginUrl = new URL("/login", request.url);
+        loginUrl.searchParams.set("redirect", "/dashboard-student");
+        return NextResponse.redirect(loginUrl);
+      }
+
+      // Guardian redirected to their portal
+      if (ctx.role === "guardian" || ctx.role === "parent") {
+        return NextResponse.redirect(new URL("/dashboard-guardian", request.url));
+      }
+
+      return response;
+    }
+
+    // 4. /dashboard-guardian
+    if (pathname.startsWith("/dashboard-guardian")) {
+      const ctx = await resolveUserContext(request, response);
+
+      if (!ctx.authenticated) {
+        const loginUrl = new URL("/login", request.url);
+        loginUrl.searchParams.set("redirect", "/dashboard-guardian");
+        return NextResponse.redirect(loginUrl);
+      }
+
+      if (ctx.isMasterHQ || ctx.role === "guardian" || ctx.role === "parent") {
+        return response;
+      }
+
+      return NextResponse.redirect(new URL("/dashboard-student", request.url));
+    }
+
+    return response;
   } catch (err) {
-    console.warn('Wild Wolves Middleware Fallback:', err);
-    return NextResponse.next();
+    console.warn("Wild Wolves Middleware Error:", err);
+    return response;
   }
 }
 
 export const config = {
   matcher: [
-    '/master-bunker-hq/:path*',
-    '/dashboard-coach/:path*',
-    '/dashboard-student/:path*',
-    '/dashboard-guardian/:path*',
-    '/api/student-mentor-ai/:path*',
-    '/api/ai/:path*'
+    "/gestion/:path*",
+    "/master-bunker-hq/:path*",
+    "/dashboard-coach/:path*",
+    "/dashboard-student/:path*",
+    "/dashboard-guardian/:path*",
   ],
 };

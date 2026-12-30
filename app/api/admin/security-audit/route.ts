@@ -1,11 +1,14 @@
+// app/api/admin/security-audit/route.ts
+// Sistema Inmunológico — Hardened: JWT-only auth (Master HQ only)
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { verifyMasterHQ } from "@/lib/security/verifySession";
 
-function getAdminSupabase() {
-  const serviceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey);
+function getServiceSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
 }
 
 // Limpiador seguro de clave Groq sin comillas
@@ -14,27 +17,22 @@ function getCleanGroqKey(): string {
   return raw.replace(/^["']|["']$/g, "").trim();
 }
 
-import { checkBruteForceLimit, recordFailedLogin, resetFailedLogin } from "@/lib/security/bruteForceShield";
-
-// 2. Consulta y Diagnóstico del Centinela IA (Groq / Lobo Táctico)
+// Consulta y Diagnóstico del Centinela IA (Groq / Lobo Táctico)
 export async function POST(req: Request) {
   try {
-    const adminSecret = req.headers.get("x-admin-secret");
-    const adminEmail = req.headers.get("x-admin-email");
-
-    const isAuthorized =
-      adminSecret === process.env.MASTER_SUPERADMIN_SECRET ||
-      adminSecret === "WW-SUPERADMIN-FULL-2026" ||
-      (adminEmail && (adminEmail.includes("wildwolvescdmx@gmail.com") || adminEmail.includes("ricardo@wildwolves.mx")));
-
-    if (!isAuthorized) {
-      return NextResponse.json({ error: "Acceso no autorizado al Centinela de Seguridad." }, { status: 401 });
+    // JWT-only: must be verified master_hq session — no plain-text headers
+    const session = await verifyMasterHQ();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Acceso no autorizado al Centinela de Seguridad." },
+        { status: 401 }
+      );
     }
 
     const body = await req.json().catch(() => ({}));
-    const { action, auditTarget } = body;
+    const { auditTarget } = body;
 
-    const supabase = getAdminSupabase();
+    const supabase = getServiceSupabase();
 
     // Consultar estado de usuarios e integridad de cuentas
     const { data: profiles } = await supabase
@@ -43,9 +41,8 @@ export async function POST(req: Request) {
 
     const groqKey = getCleanGroqKey();
 
-    // Si la acción es correr auditoría con IA
     let aiAnalysis = "Auditoría en proceso...";
-    let threatLevel: "SECURE" | "ELEVATED" | "CRITICAL" = "SECURE";
+    const threatLevel: "SECURE" | "ELEVATED" | "CRITICAL" = "SECURE";
 
     if (groqKey) {
       try {
@@ -66,7 +63,7 @@ Genera un informe táctico militar conciso en español con:
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${groqKey}`
+            Authorization: `Bearer ${groqKey}`
           },
           body: JSON.stringify({
             model: "openai/gpt-oss-120b",

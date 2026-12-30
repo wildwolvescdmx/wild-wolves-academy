@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -8,25 +8,24 @@ import { supabase } from '@/lib/supabaseClient';
 import { 
   Shield, 
   Users, 
-  ShoppingBag, 
-  Dumbbell, 
   Home, 
   Menu, 
-  X,
-  HeartHandshake,
-  BookOpen,
+  LogOut,
   Target,
-  Flame,
-  LogOut
+  Crown,
+  ChevronDown,
+  Eye,
+  LogIn
 } from 'lucide-react';
-import DemoModeToggle from '@/components/DemoModeToggle';
 import MobileDrawer from '@/components/MobileDrawer';
+import { evaluateRoleAccess, normalizeRole } from '@/src/lib/roleAccess';
 
 export function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string>('');
   const [currentUserEmail, setCurrentUserEmail] = useState<string>('');
+  const [auditDropdownOpen, setAuditDropdownOpen] = useState(false);
 
   const handleGlobalSignOut = async () => {
     try {
@@ -46,101 +45,124 @@ export function Navbar() {
     }
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (typeof window !== 'undefined') {
-      const role = localStorage.getItem('ww_user_role') || '';
-      const email = localStorage.getItem('ww_user_email') || '';
-      setCurrentUserRole(role.toLowerCase().trim());
-      setCurrentUserEmail(email.toLowerCase().trim());
-
-      const handleAuthChange = () => {
-        setCurrentUserRole((localStorage.getItem('ww_user_role') || '').toLowerCase().trim());
-        setCurrentUserEmail((localStorage.getItem('ww_user_email') || '').toLowerCase().trim());
+      if (window.location.pathname.startsWith('/gestion')) {
+        return;
+      }
+      const syncFromStorage = () => {
+        const role = localStorage.getItem('ww_user_role') || '';
+        const email = localStorage.getItem('ww_user_email') || '';
+        setCurrentUserRole(role.toLowerCase().trim());
+        setCurrentUserEmail(email.toLowerCase().trim());
       };
-      window.addEventListener('auth_changed', handleAuthChange);
-      return () => window.removeEventListener('auth_changed', handleAuthChange);
+
+      syncFromStorage();
+
+      // Check live session once
+      supabase.auth.getUser().then(({ data }) => {
+        if (data?.user) {
+          const userEmail = (data.user.email || '').toLowerCase().trim();
+          setCurrentUserEmail(userEmail);
+          supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', data.user.id)
+            .maybeSingle()
+            .then(({ data: profile }) => {
+              const r = profile?.role || (normalizeRole('', userEmail) === 'owner_admin' ? 'owner_admin' : 'club_athlete');
+              setCurrentUserRole(r);
+              localStorage.setItem('ww_user_role', r);
+              localStorage.setItem('ww_user_email', userEmail);
+              document.cookie = `user_role=${r}; path=/; max-age=31536000; SameSite=Lax`;
+            }, () => {});
+        }
+      }, () => {});
+
+      window.addEventListener('auth_changed', syncFromStorage);
+      return () => window.removeEventListener('auth_changed', syncFromStorage);
     }
   }, []);
 
-  // No mostrar Navbar en páginas de acceso aisladas
   if (
     pathname === '/login' || 
     pathname === '/apply-coach-ww' ||
-    pathname === '/staff-portal-ww'
+    pathname === '/staff-portal-ww' ||
+    pathname?.startsWith('/gestion')
   ) {
     return null;
   }
 
-  const isOwner = currentUserEmail === 'wildwolvescdmx@gmail.com';
+  const roleCtx = evaluateRoleAccess(currentUserRole, currentUserEmail);
+  const isOwner = roleCtx.isOwnerAdmin;
+  const isCoach = roleCtx.canAccessCoach;
 
-  const allNavLinks = [
-    {
+  // Clean, uncluttered links based on role
+  const navLinks: Array<{ href: string; label: string; icon: any; isActive: boolean; isAccent?: boolean }> = [];
+
+  if (isOwner) {
+    navLinks.push({
+      href: '/master-bunker-hq',
+      label: '👑 Búnker Dueño',
+      icon: Crown,
+      isActive: pathname?.startsWith('/master-bunker-hq') || false,
+      isAccent: true
+    });
+    navLinks.push({
+      href: '/dashboard-coach',
+      label: '📋 Duela Coach',
+      icon: Users,
+      isActive: pathname?.startsWith('/dashboard-coach') || false
+    });
+    navLinks.push({
+      href: '/pwa',
+      label: 'PWA Duela',
+      icon: Target,
+      isActive: pathname === '/pwa'
+    });
+  } else if (isCoach) {
+    navLinks.push({
+      href: '/dashboard-coach',
+      label: '📋 Duela Coach',
+      icon: Users,
+      isActive: pathname?.startsWith('/dashboard-coach') || false,
+      isAccent: true
+    });
+    navLinks.push({
+      href: '/pwa',
+      label: 'PWA Duela',
+      icon: Target,
+      isActive: pathname === '/pwa'
+    });
+  } else {
+    navLinks.push({
       href: '/',
       label: 'Inicio',
       icon: Home,
-      isActive: pathname === '/',
-      isAccent: false,
-      visible: true
-    },
-    {
-      href: '/dashboard-student',
-      label: currentUserRole === 'guardian' || currentUserRole === 'parent' ? 'Mi Zona (Familiar / Tutor)' : 'Mi Zona (Alumno)',
-      icon: Dumbbell,
-      isActive: pathname?.startsWith('/dashboard-student'),
-      isAccent: false,
-      visible: isOwner || currentUserRole === 'student'
-    },
-    {
-      href: '/dashboard-guardian',
-      label: 'Mi Zona (Familiar / Tutor)',
-      icon: HeartHandshake,
-      isActive: pathname?.startsWith('/dashboard-guardian'),
-      isAccent: false,
-      visible: isOwner || currentUserRole === 'guardian' || currentUserRole === 'parent'
-    },
-    {
-      href: '/dashboard-coach',
-      label: 'Duela (Coach)',
-      icon: Users,
-      isActive: pathname?.startsWith('/dashboard-coach'),
-      isAccent: false,
-      visible: isOwner || currentUserRole === 'coach' || currentUserRole === 'superadmin'
-    },
-    {
-      href: '/nba-intelligence',
-      label: 'Player DNA (NBA)',
+      isActive: pathname === '/'
+    });
+    navLinks.push({
+      href: '/pwa',
+      label: 'PWA Duela',
       icon: Target,
-      isActive: pathname?.startsWith('/nba-intelligence') || pathname?.startsWith('/player-dna'),
-      isAccent: false,
-      visible: isOwner
-    },
-    {
-      href: '/marketplace',
-      label: 'Bazar Lobo',
-      icon: ShoppingBag,
-      isActive: pathname?.startsWith('/marketplace'),
-      isAccent: false,
-      visible: false // Oculto hasta tener stock físico en el Deportivo Carmen Serdán
-    },
-    {
-      href: '/rules-and-court',
-      label: 'Reglas & Duela',
-      icon: BookOpen,
-      isActive: pathname === '/rules-and-court',
-      isAccent: false,
-      visible: isOwner
-    },
-    {
-      href: '/master-bunker-hq',
-      label: 'Búnker SuperAdmin',
-      icon: Shield,
-      isActive: pathname?.startsWith('/master-bunker-hq'),
-      isAccent: true,
-      visible: isOwner
+      isActive: pathname === '/pwa'
+    });
+    if (roleCtx.role === 'parent') {
+      navLinks.push({
+        href: '/dashboard-guardian',
+        label: 'Mi Zona Familiar',
+        icon: Users,
+        isActive: pathname?.startsWith('/dashboard-guardian') || false
+      });
+    } else {
+      navLinks.push({
+        href: '/dashboard-student',
+        label: 'Mi Zona Alumno',
+        icon: Users,
+        isActive: pathname?.startsWith('/dashboard-student') || false
+      });
     }
-  ];
-
-  const navLinks = allNavLinks.filter(item => item.visible);
+  }
 
   return (
     <>
@@ -167,65 +189,104 @@ export function Navbar() {
             </div>
           </Link>
 
-          {/* Navegación por Módulos y Portales (Desktop) */}
-          <nav className="hidden md:flex items-center space-x-1 lg:space-x-1.5">
+          {/* Navegación Limpia y Despejada por Rol (Desktop) */}
+          <nav className="hidden md:flex items-center space-x-1.5">
             {navLinks.map((item) => {
               const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-3 py-2 rounded-lg text-xs lg:text-sm font-medium transition flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                     item.isAccent
                       ? item.isActive
-                        ? 'bg-orange-700 text-white border border-orange-500/40 shadow-sm'
-                        : 'text-orange-400 hover:bg-slate-800 border border-orange-500/30'
+                        ? 'bg-[#d1fe17] text-black shadow-md shadow-[#d1fe17]/20 font-black'
+                        : 'bg-[#d1fe17]/10 text-[#d1fe17] border border-[#d1fe17]/30 hover:bg-[#d1fe17]/20'
                       : item.isActive
-                      ? 'bg-orange-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-zinc-800 text-white border border-zinc-700'
+                      : 'text-zinc-400 hover:text-white hover:bg-zinc-800/60'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{item.label}</span>
                 </Link>
               );
             })}
+
+            {/* Selector Desplegable "Auditar Vista" (Exclusivo Dueño / SuperAdmin) */}
+            {isOwner && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAuditDropdownOpen(!auditDropdownOpen)}
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold text-zinc-300 bg-zinc-900 border border-zinc-700/80 hover:text-white hover:border-zinc-500 transition flex items-center gap-1.5 cursor-pointer"
+                  title="Auditar vistas de alumno y tutor"
+                >
+                  <Eye className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Auditar Vista</span>
+                  <ChevronDown className="w-3 h-3 text-zinc-400" />
+                </button>
+
+                {auditDropdownOpen && (
+                  <div 
+                    className="absolute right-0 mt-2 w-48 bg-[#121215] border border-zinc-700 rounded-2xl p-2 shadow-2xl z-50 animate-in fade-in slide-in-from-top-1"
+                    onClick={() => setAuditDropdownOpen(false)}
+                  >
+                    <div className="text-[10px] font-mono uppercase text-zinc-500 px-2 py-1">Vistas de Auditoría</div>
+                    <Link
+                      href="/dashboard-student"
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-zinc-800 hover:text-[#d1fe17] transition"
+                    >
+                      <span>🏀 Vista Alumno</span>
+                    </Link>
+                    <Link
+                      href="/dashboard-guardian"
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-zinc-800 hover:text-purple-300 transition"
+                    >
+                      <span>👨‍👩‍👧 Vista Familiar / Tutor</span>
+                    </Link>
+                    <Link
+                      href="/rules-and-court"
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-zinc-800 hover:text-amber-300 transition"
+                    >
+                      <span>📖 Reglas & Duela</span>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
-          {/* Acceso Móvil / Estado Rápido y Switch Demo */}
-          <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
-            {/* Píldora Demo visible en Navbar de forma compacta */}
-            <DemoModeToggle variant="navbar" className="scale-90 sm:scale-100 origin-right" />
+          {/* Acceso y Perfil */}
+          <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+            {/* Rol Badge real para usuarios autenticados */}
+            {currentUserEmail ? (
+              <div className="hidden sm:flex items-center gap-2">
+                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-zinc-800/90 border border-zinc-700 text-zinc-300">
+                  {roleCtx.badgeLabelES}
+                </span>
 
-            {!currentUserEmail ? (
-              <Link
-                href="/login"
-                className="hidden sm:inline-flex text-xs font-bold bg-[#d1fe17] text-black px-3 py-1.5 rounded-xl transition shadow-md shadow-lime-950/40"
-              >
-                Iniciar Sesión
-              </Link>
-            ) : (
-              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleGlobalSignOut}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-rose-950/60 border border-zinc-700/80 hover:border-rose-500/50 text-zinc-300 hover:text-rose-300 text-xs font-bold transition shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-rose-950/60 border border-zinc-700/80 hover:border-rose-500/50 text-zinc-300 hover:text-rose-300 text-xs font-bold transition shadow-sm cursor-pointer"
                   title="Cerrar sesión de forma segura"
                 >
                   <LogOut className="w-3.5 h-3.5 text-zinc-400 group-hover:text-rose-400" />
-                  <span>Cerrar Sesión</span>
+                  <span className="hidden lg:inline">Cerrar Sesión</span>
                 </button>
               </div>
+            ) : (
+              <Link
+                href="/login"
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold bg-[#d1fe17] text-black px-3.5 py-1.5 rounded-xl transition shadow-md shadow-lime-950/40 hover:brightness-105 cursor-pointer font-mono uppercase"
+              >
+                <LogIn className="w-3.5 h-3.5 text-black" />
+                <span>Iniciar Sesión</span>
+              </Link>
             )}
 
-            {/* Badge de Sincronización (Solo Dueño/Admin) */}
-            {isOwner && (
-              <span className="hidden xl:inline-block text-xs bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-full border border-emerald-500/20 font-medium">
-                🟢 Sistema Sincronizado
-              </span>
-            )}
-
-            {/* Botón Hamburguesa Móvil (100% visible dentro del viewport, sin salirse) */}
+            {/* Botón Hamburguesa Móvil */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -239,7 +300,7 @@ export function Navbar() {
         </div>
       </header>
 
-      {/* Drawer Lateral Izquierdo de Alto Rendimiento */}
+      {/* Drawer Lateral Izquierdo Móvil */}
       <MobileDrawer
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}

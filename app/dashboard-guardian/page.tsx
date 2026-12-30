@@ -25,7 +25,8 @@ import {
   Share2,
   CalendarDays,
   ShieldAlert,
-  ClipboardList
+  ClipboardList,
+  HeartHandshake
 } from "lucide-react";
 import AttendanceHistoryView from "@/components/AttendanceHistoryView";
 import { 
@@ -78,18 +79,24 @@ export default function GuardianDashboardPage() {
         return;
       }
 
-      // Desviar a estudiantes puros fuera de este portal
+      // Desviar a estudiantes puros fuera de este portal (permitiendo owner/admin auditar)
       const userRole = typeof window !== "undefined" ? localStorage.getItem("ww_user_role") : null;
       const userCat = typeof window !== "undefined" ? localStorage.getItem("ww_account_category") : null;
       const metaRole = user?.user_metadata?.assigned_role || user?.user_metadata?.role;
+      const isOwnerOrAdmin = 
+        userRole === "superadmin" || 
+        userRole === "owner_admin" || 
+        effectiveEmail.toLowerCase() === "wildwolvescdmx@gmail.com" ||
+        effectiveEmail.toLowerCase() === "ricardo@wildwolves.mx";
+
       const isPureStudent = 
+        !isOwnerOrAdmin &&
         (userRole === "student" || userCat === "student") && 
         userRole !== "guardian" &&
         userCat !== "guardian_family" && 
         metaRole !== "guardian" && 
         !effectiveEmail.toLowerCase().includes("tutor") && 
-        effectiveEmail.toLowerCase() !== "catalinalopez2450@gmail.com" &&
-        effectiveEmail.toLowerCase() !== "wildwolvescdmx@gmail.com";
+        effectiveEmail.toLowerCase() !== "catalinalopez2450@gmail.com";
 
       if (isPureStudent) {
         if (typeof window !== "undefined") {
@@ -443,6 +450,15 @@ export default function GuardianDashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <Link
+              href="/pwa?tab=portal_tutor"
+              className="inline-flex items-center gap-1.5 bg-sky-950/60 hover:bg-sky-900/80 border border-sky-500/40 text-sky-300 text-xs font-bold px-3 py-1.5 rounded transition-colors shadow-sm"
+              title="Abrir vista PWA móvil de cuotas y calendario"
+            >
+              <HeartHandshake className="w-3.5 h-3.5 text-sky-400" />
+              <span>Portal PWA ($50/Clase)</span>
+            </Link>
+
             <div className="hidden md:flex items-center gap-1.5 bg-[#191c21] px-3 py-1 rounded border border-[#282a30]">
               <span className="w-2 h-2 rounded-full bg-[#4edea3]"></span>
               <span className="font-mono text-[10px] text-[#4edea3] font-bold uppercase">Cuenta Activa & Vinculada</span>

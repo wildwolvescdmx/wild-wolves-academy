@@ -3,7 +3,7 @@
 // Compatible con Android, iOS (16.4+), Windows, macOS y Linux
 // Modo Offline Total: Stale-While-Revalidate con Fallback de Red para Duela
 
-const CACHE_NAME = "wild-wolves-cache-v4";
+const CACHE_NAME = "wild-wolves-cache-v5";
 const PRECACHE_ASSETS = [
   "/",
   "/login",
@@ -53,11 +53,13 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // No interceptar llamadas API externas (Supabase, Groq)
+  // No interceptar llamadas API externas ni callbacks OAuth
   if (
     url.hostname.includes("supabase.co") ||
     url.hostname.includes("groq.com") ||
     url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/auth/") ||
+    url.pathname.startsWith("/gestion/auth/") ||
     req.method !== "GET"
   ) {
     return;

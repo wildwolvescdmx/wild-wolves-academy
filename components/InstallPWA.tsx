@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { Download, Share, X, Smartphone, Monitor, Apple, CheckCircle2 } from "lucide-react";
 
 export default function InstallPWA() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isIOS, setIsIOS] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -101,7 +103,7 @@ export default function InstallPWA() {
     }
   };
 
-  if (isStandalone) return null;
+  if (isStandalone || pathname?.startsWith("/gestion")) return null;
 
   return (
     <>
@@ -109,7 +111,7 @@ export default function InstallPWA() {
       {showBanner && !installedSuccess && (
         <aside
           aria-label="Instalación de la aplicación"
-          className="fixed bottom-24 sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-40 max-w-md bg-[#161b26]/95 backdrop-blur-md border border-[#ea580c]/50 p-3.5 sm:p-4 rounded-2xl shadow-[0_0_30px_rgba(234,88,12,0.25)] flex items-center justify-between gap-3 font-sans animate-slideUp"
+          className="no-print fixed bottom-24 sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-40 max-w-md bg-[#161b26]/95 backdrop-blur-md border border-[#ea580c]/50 p-3.5 sm:p-4 rounded-2xl shadow-[0_0_30px_rgba(234,88,12,0.25)] flex items-center justify-between gap-3 font-sans animate-slideUp"
         >
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-[#090d16] border border-[#ea580c]/40 flex items-center justify-center p-1 shadow-inner flex-shrink-0">

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import Image from 'next/image';
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Home, LogIn, Terminal } from 'lucide-react';
+import Link from 'next/link';
 
 interface Props {
   children: ReactNode;
@@ -42,9 +42,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/';
+      const loginUrl = `/login?next=${encodeURIComponent(currentPath)}`;
+
       return (
-        <div className="min-h-[400px] w-full flex flex-col items-center justify-center p-6 bg-[#090c14] border border-amber-500/30 rounded-3xl text-center shadow-2xl my-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4 shadow-lg">
+        <div className="min-h-[450px] w-full flex flex-col items-center justify-center p-6 bg-[#090c14] border border-amber-500/30 rounded-3xl text-center shadow-2xl my-6 max-w-lg mx-auto">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-3 shadow-lg">
             <AlertTriangle className="w-7 h-7" />
           </div>
 
@@ -58,27 +61,42 @@ export class ErrorBoundary extends Component<Props, State> {
 
           <p className="text-xs text-zinc-400 max-w-md mt-1.5 leading-relaxed">
             {this.props.fallbackMessage ||
-              'No se pudieron recuperar los registros en tiempo real o la sesión expiró. Puedes reintentar la conexión segura o recargar el panel de control.'}
+              'No se pudieron sincronizar los datos en tiempo real o la sesión expiró. Puedes reintentar la conexión segura o iniciar sesión.'}
           </p>
 
-          {process.env.NODE_ENV === 'development' && this.state.error && (
-            <div className="mt-4 p-3 rounded-xl bg-black/60 border border-red-500/30 text-red-300 font-mono text-[11px] max-w-lg text-left overflow-x-auto">
-              {this.state.error.toString()}
+          {/* DIAGNÓSTICO TÉCNICO EN VIVO */}
+          <div className="mt-4 w-full p-3 rounded-2xl bg-black/80 border border-zinc-800 text-left space-y-1">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400 pb-1 border-b border-zinc-800/80">
+              <Terminal className="w-3.5 h-3.5" />
+              <span>🔍 Diagnóstico Técnico</span>
             </div>
-          )}
+            {this.state.error && (
+              <p className="text-[10px] text-rose-300 font-mono break-words line-clamp-3">
+                {this.state.error.toString()}
+              </p>
+            )}
+          </div>
 
-          <div className="flex items-center gap-3 mt-6">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-5 w-full">
             <button
               onClick={this.handleReload}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:brightness-110 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-orange-600/30 transition cursor-pointer"
+              className="flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:brightness-110 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-orange-600/30 transition cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Recargar Vista</span>
             </button>
 
+            <Link
+              href={loginUrl}
+              className="py-2.5 px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/40 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Iniciar Sesión</span>
+            </Link>
+
             <a
               href="/"
-              className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white font-bold text-xs flex items-center gap-2 transition"
+              className="py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
             >
               <Home className="w-3.5 h-3.5" />
               <span>Ir al Inicio</span>

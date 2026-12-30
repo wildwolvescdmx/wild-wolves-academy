@@ -109,6 +109,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/gestion")) {
+      setLoading(false);
+      return;
+    }
+
     // 1. Obtener sesión activa persistida al montar
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);

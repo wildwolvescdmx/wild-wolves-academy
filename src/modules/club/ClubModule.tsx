@@ -22,8 +22,10 @@ import {
   Division, 
   DominantHand, 
   PlayerProfile, 
-  Position 
+  Position,
+  AthleteProfile
 } from '../../types/wildwolves';
+import { computeWildWolvesBrainUpdate } from '../../ai/wildWolvesBrain';
 
 interface ClubModuleProps {
   players: PlayerProfile[];
@@ -449,6 +451,55 @@ export default function ClubModule({
                 Tiros Anotados: <strong className="text-white">{selectedPlayer.careerStats.totalShotsMade}</strong> / Intentos: <strong className="text-white">{selectedPlayer.careerStats.totalShotsAttempted}</strong>
               </div>
             </div>
+
+            {/* CEREBRO IA CENTRAL & REPORTE SEMANAL WHATSAPP */}
+            {(() => {
+              const brainData = computeWildWolvesBrainUpdate({
+                id: selectedPlayer.id,
+                name: selectedPlayer.name,
+                jerseyNumber: selectedPlayer.jerseyNumber,
+                division: selectedPlayer.division,
+                position: selectedPlayer.position,
+                heightCm: selectedPlayer.heightCm,
+                weightKg: selectedPlayer.weightKg,
+                dominantHand: selectedPlayer.dominantHand,
+                careerStats: selectedPlayer.careerStats,
+                biomechanicsScore: selectedPlayer.biomechanicsScore || 78,
+                createdAt: selectedPlayer.createdAt || new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+              });
+
+              return (
+                <div className="bg-[#18181d] border border-[#d1fe17]/30 rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono font-bold text-[#d1fe17] uppercase flex items-center gap-1">
+                      🧠 Cerebro Wild Wolves IA
+                    </span>
+                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#d1fe17]/20 text-[#d1fe17] font-bold">
+                      {brainData.readinessScore}% Energía
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-300 leading-snug">
+                    {brainData.adaptiveHeadline}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {brainData.topFlawTags.map((flaw, i) => (
+                      <span key={i} className="text-[9px] font-mono bg-[#09090b] text-amber-400 px-1.5 py-0.5 rounded border border-amber-400/20">
+                        ⚡ {flaw}
+                      </span>
+                    ))}
+                  </div>
+                  <a
+                    href={brainData.weeklyWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full bg-[#25D366]/20 hover:bg-[#25D366] hover:text-black text-[#25D366] border border-[#25D366]/40 font-bold py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs transition duration-200"
+                  >
+                    <span>📲 Enviar Reporte Semanal a Tutor (WhatsApp)</span>
+                  </a>
+                </div>
+              );
+            })()}
 
             {/* Acciones */}
             <button

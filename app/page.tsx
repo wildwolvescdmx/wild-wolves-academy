@@ -216,6 +216,14 @@ export default function WildWolvesHome() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            href="/pwa"
+            className="hidden md:inline-flex items-center gap-1.5 text-xs font-bold text-[#d1fe17] bg-[#d1fe17]/10 border border-[#d1fe17]/30 px-3 py-2 rounded-xl hover:bg-[#d1fe17]/20 transition shadow-sm active:scale-95"
+            title="Abrir PWA Duela & Alpha Lab"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#d1fe17]" />
+            <span>PWA Duela</span>
+          </Link>
           <a
             href={whatsappUrl}
             target="_blank"

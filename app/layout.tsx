@@ -68,7 +68,7 @@ export default function RootLayout({
           <AuthSync />
           <InstallPWA />
           <Navbar />
-          <div className="flex-1 max-w-full overflow-x-hidden pb-24">
+          <div className="flex-1 max-w-full overflow-x-hidden pb-24 print:pb-0">
             {children}
           </div>
         </AuthProvider>

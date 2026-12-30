@@ -34,6 +34,7 @@ import { useSubscriptionTier } from "@/hooks/useSubscriptionTier";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { generateFullReportHTML } from "@/lib/reportGenerator";
 import CleanPortalTabs, { CleanTabMetrics } from "@/components/CleanPortalTabs";
+import StudentExperience from "@/components/student/StudentExperience";
 import {
   Camera,
   ExternalLink,
@@ -1384,6 +1385,16 @@ function StudentDashboardContent() {
       {/* ========================================================================= */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24">
         
+        {/* EXPERIENCIA RECONSTRUIDA DEL ATLETA: RETO 15-30D, BALONCESTO, CARGA FÍSICA Y COMPARTIR */}
+        <div className="mb-6">
+          <StudentExperience
+            lane={(profile as any)?.lane || "wild_wolves_club"}
+            athleteName={profile?.full_name || "Atleta Lobo"}
+            athleteId={profile?.id || "ww-current-ath"}
+            planTier={(profile as any)?.plan_tier || ((profile?.subscription_status === "ACTIVE" || profile?.ai_plan === "pro" || profile?.ai_plan === "elite_familiar") ? "pro" : "free")}
+          />
+        </div>
+
         {/* ALERTA DE EXPIRACIÓN / RENOVACIÓN (TEMPORIZADOR 30 DÍAS & AVISO <= 5 DÍAS) */}
         <div className="mb-6">
           <SubscriptionBannerAlert
@@ -1436,11 +1447,27 @@ function StudentDashboardContent() {
         {/* ========================================================================= */}
         <div className="sticky top-16 z-40 bg-[#090d16]/95 backdrop-blur-md pb-3 pt-1 space-y-2 mb-4 border-b border-zinc-800/80">
           <div className="bg-orange-950/40 border border-orange-500/40 rounded-2xl px-4 py-2 flex items-center justify-between gap-3 text-xs text-orange-200">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-base">👆</span>
               <span className="font-semibold text-[11px] sm:text-xs">
                 <strong>Explora tus 3 zonas:</strong> Toca cualquiera de las pestañas abajo para ver tus pruebas, tus entrenamientos en video o tu comparativa NBA.
               </span>
+              <div className="flex items-center gap-1.5 mt-1 sm:mt-0">
+                <Link
+                  href="/alpha-lab-pro"
+                  className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-[#d1fe17] text-black font-black text-[10px] uppercase font-mono shadow-sm hover:brightness-110 transition inline-flex items-center gap-1"
+                >
+                  <Sparkles className="w-3 h-3 text-black" />
+                  <span>Alpha Lab Pro</span>
+                </Link>
+                <Link
+                  href="/pwa?tab=portal_alumno"
+                  className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-[10px] uppercase font-mono hover:text-white transition inline-flex items-center gap-1"
+                >
+                  <Target className="w-3 h-3 text-[#d1fe17]" />
+                  <span>14 Zonas PWA</span>
+                </Link>
+              </div>
             </div>
             <button
               type="button"

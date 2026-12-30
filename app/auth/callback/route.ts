@@ -9,26 +9,29 @@ export async function GET(request: Request) {
 
   if (code) {
     const cookieStore = cookies();
+    const cookieJar: { name: string; value: string; options: CookieOptions }[] = [];
+
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dgzuttxfmrfcgsceczql.supabase.co",
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_SYyJnZPqfIHN5cYH3I-5YQ_foTlKdNa",
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+        "sb_publishable_SYyJnZPqfIHN5cYH3I-5YQ_foTlKdNa",
       {
         cookies: {
           get(name: string) {
             return cookieStore.get(name)?.value;
           },
           set(name: string, value: string, options: CookieOptions) {
-            cookieStore.set({ 
-              name, 
-              value, 
-              ...options,
-              maxAge: 60 * 60 * 24 * 365, // 1 año de persistencia continua
-              sameSite: "lax",
-              path: "/"
-            });
+            cookieJar.push({ name, value, options });
+            try {
+              cookieStore.set({ name, value, ...options });
+            } catch {}
           },
           remove(name: string, options: CookieOptions) {
-            cookieStore.delete({ name, ...options });
+            cookieJar.push({ name, value: "", options: { ...options, maxAge: 0 } });
+            try {
+              cookieStore.delete({ name, ...options });
+            } catch {}
           },
         },
       }
@@ -68,171 +71,55 @@ export async function GET(request: Request) {
         } else if (profile?.role) {
           role = profile.role;
         } else {
-          // SHADOW PROFILE & PROSPECT MERGE:
-          // Verificar si existe un prospecto o perfil provisional creado previamente en cancha
           const newUserName = (
             data.user.user_metadata?.full_name ||
             data.user.user_metadata?.name ||
             ""
           ).trim();
-          const newUserPhone = data.user.user_metadata?.phone || "";
 
-          // 1. Buscar en prospect_athletes primero (caso Isaac, Toya, etc.)
-          let matchedProspect: any = null;
-          if (newUserName) {
-            const { data: foundPr } = await supabase
-              .from("prospect_athletes")
-              .select("*")
-              .ilike("full_name", `%${newUserName}%`)
-              .limit(1)
-              .maybeSingle();
-            matchedProspect = foundPr;
-          }
-
-          let provisionalProfile: any = null;
-          if (newUserName) {
-            const { data: foundProv } = await supabase
-              .from("profiles")
-              .select("*")
-              .eq("is_provisional", true)
-              .ilike("full_name", `%${newUserName}%`)
-              .limit(1)
-              .maybeSingle();
-            provisionalProfile = foundProv;
-          }
-
-          if (matchedProspect) {
-            // Reclamar y fusionar datos del prospecto creado en cancha
-            await supabase
-              .from("prospect_athletes")
-              .update({ claimed_user_id: data.user.id })
-              .eq("id", matchedProspect.id);
-
-            const tDays = Array.isArray(matchedProspect.training_days)
-              ? matchedProspect.training_days.join("-")
-              : (matchedProspect.training_days || "Lun-Mié-Vie");
-
-            await supabase.from("profiles").upsert({
-              id: data.user.id,
-              email: data.user.email,
-              full_name: matchedProspect.full_name || newUserName,
-              role: "student",
-              user_type: "student",
-              account_category: "student",
-              status: "active",
-              is_provisional: false,
-              parent_name: matchedProspect.guardian_name || matchedProspect.parent_name || null,
-              notes: matchedProspect.notes || null,
-              current_debt_amount: Number(matchedProspect.debt_amount || 0),
-              financial_status: matchedProspect.financial_status || "al_corriente",
-              training_days: tDays,
-              training_schedule: matchedProspect.training_schedule || "17:00 - 19:00",
-              phone_number: matchedProspect.contact_phone || newUserPhone || null,
-            });
-          } else if (provisionalProfile) {
-            // Transferir asistencias y pagos del perfil provisional al ID real
-            await supabase
-              .from("daily_attendance")
-              .update({ student_id: data.user.id })
-              .eq("student_id", provisionalProfile.id);
-
-            await supabase
-              .from("payment_transactions_history")
-              .update({ student_id: data.user.id })
-              .eq("student_id", provisionalProfile.id);
-
-            // Eliminar fila provisional anterior
-            await supabase
-              .from("profiles")
-              .delete()
-              .eq("id", provisionalProfile.id);
-
-            // Crear perfil definitivo heredando deuda, nivel, notas y vínculos familiares
-            await supabase.from("profiles").upsert({
-              id: data.user.id,
-              email: data.user.email,
-              full_name: provisionalProfile.full_name || newUserName,
-              role: "student",
-              user_type: "student",
-              account_category: "student",
-              status: "active",
-              is_provisional: false,
-              parent_name: provisionalProfile.parent_name || null,
-              notes: provisionalProfile.notes || null,
-              current_debt_amount: provisionalProfile.current_debt_amount || 0,
-              financial_status: provisionalProfile.financial_status || "al_corriente",
-              training_days: provisionalProfile.training_days || "Lun-Mié-Vie",
-              training_schedule: provisionalProfile.training_schedule || "17:00 - 19:00",
-              scholarship_percentage: provisionalProfile.scholarship_percentage || 0,
-              default_class_cost: provisionalProfile.default_class_cost || 50,
-            });
-
-            // Si la tutora (Catalina) estaba vinculada al ID provisional, actualizar su enlace
-            await supabase
-              .from("profiles")
-              .update({ linked_student_id: data.user.id })
-              .eq("linked_student_id", provisionalProfile.id);
-          } else {
-            // Registrar nuevo alumno limpio
-            await supabase.from("profiles").upsert({
-              id: data.user.id,
-              email: data.user.email,
-              full_name: newUserName || "Atleta Wild Wolves",
-              role: "student",
-              user_type: "student",
-              account_category: "student",
-              status: "active",
-              is_provisional: false,
-            });
-          }
+          await supabase.from("profiles").upsert({
+            id: data.user.id,
+            email: data.user.email,
+            full_name: newUserName || "Atleta Wild Wolves",
+            role: "student",
+            user_type: "student",
+            account_category: "student",
+            status: "active",
+            is_provisional: false,
+          });
         }
       } catch (e) {
         console.warn("Aviso en profile de callback:", e);
       }
 
-      // Si es el correo oficial del Director General o superadmin, paso directo al Búnker
+      // Determinar destino según rol
+      let targetPath = "/dashboard-student";
       if (role === "superadmin" || isMasterAdmin) {
-        const res = NextResponse.redirect(new URL("/master-bunker-hq", requestUrl.origin));
-        res.cookies.set("user_role", "superadmin", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        if (data.user.email) {
-          res.cookies.set("user_email", data.user.email, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        }
-        return res;
+        targetPath = "/master-bunker-hq";
+      } else if (role === "coach") {
+        targetPath = "/dashboard-coach";
+      } else if (role === "guardian" || role === "parent") {
+        targetPath = "/dashboard-guardian";
       }
 
-      if (role === "coach") {
-        const res = NextResponse.redirect(new URL("/dashboard-coach", requestUrl.origin));
-        res.cookies.set("user_role", "coach", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        if (data.user.email) {
-          res.cookies.set("user_email", data.user.email, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        }
-        return res;
-      }
+      const res = NextResponse.redirect(new URL(targetPath, requestUrl.origin));
 
-      if (role === "guardian" || role === "parent") {
-        const res = NextResponse.redirect(new URL("/dashboard-guardian", requestUrl.origin));
-        res.cookies.set("user_role", "guardian", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        if (data.user.email) {
-          res.cookies.set("user_email", data.user.email, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        }
-        return res;
-      }
+      // 1. Aplicar TODAS las cookies de sesión emitidas por Supabase SSR al objeto Response
+      cookieJar.forEach(({ name, value, options }) => {
+        res.cookies.set(name, value, {
+          ...options,
+          path: "/",
+          sameSite: "lax",
+          maxAge: options.maxAge ?? 60 * 60 * 24 * 365,
+        });
+      });
 
-      if (role === "coach_pending") {
-        const res = NextResponse.redirect(new URL("/apply-coach-ww?status=pending", requestUrl.origin));
-        res.cookies.set("user_role", "coach_pending", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        if (data.user.email) {
-          res.cookies.set("user_email", data.user.email, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-        }
-        return res;
-      }
-
-      // Portal del alumno
-      const res = NextResponse.redirect(new URL("/dashboard-student", requestUrl.origin));
-      res.cookies.set("user_role", "student", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+      // 2. Establecer roles y correos canónicos
+      res.cookies.set("user_role", role, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
       if (data.user.email) {
         res.cookies.set("user_email", data.user.email, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
       }
+
       return res;
     }
   }

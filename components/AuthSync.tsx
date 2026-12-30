@@ -6,6 +6,9 @@ import { HoopStore } from "@/lib/store";
 
 export default function AuthSync() {
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/gestion")) {
+      return;
+    }
     // 1. Asegurar cookies desde localStorage al iniciar si el usuario ya tiene sesión
     const syncLocalToCookies = () => {
       if (typeof window === "undefined") return;

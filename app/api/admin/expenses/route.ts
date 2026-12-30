@@ -1,6 +1,9 @@
+// app/api/admin/expenses/route.ts
+// Sistema Inmunológico — Hardened: JWT-only auth (coach or admin required)
 import { NextResponse } from "next/server";
 import { getStoredExpenses, saveExpense, deleteExpense } from "@/lib/expensesStorage";
 import { evaluarSeguridadPeticion } from "@/lib/lobo-centinela-guard";
+import { verifyCoachOrAdmin } from "@/lib/security/verifySession";
 
 export async function GET(req: Request) {
   try {
@@ -12,6 +15,15 @@ export async function GET(req: Request) {
     });
     if (!sec.seguro) {
       return NextResponse.json({ error: sec.razon }, { status: 403 });
+    }
+
+    // Require verified Coach, Head Coach, or Master HQ session
+    const session = await verifyCoachOrAdmin();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Acceso no autorizado al control de gastos operativos." },
+        { status: 401 }
+      );
     }
 
     const expenses = await getStoredExpenses();
@@ -26,7 +38,6 @@ export async function POST(req: Request) {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || "127.0.0.1";
     const body = await req.json();
 
-    // Auditoría de Seguridad con Lobo Centinela
     const sec = await evaluarSeguridadPeticion({
       ipAddress: ip,
       actionTarget: "admin_expenses_post",
@@ -34,6 +45,15 @@ export async function POST(req: Request) {
     });
     if (!sec.seguro) {
       return NextResponse.json({ error: sec.razon, code: sec.codigoBloqueo }, { status: 403 });
+    }
+
+    // Require verified Coach, Head Coach, or Master HQ session
+    const session = await verifyCoachOrAdmin();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Acceso no autorizado al registro de gastos operativos." },
+        { status: 401 }
+      );
     }
 
     const { concept, amount, category, expense_date, payment_method, notes } = body;
@@ -62,7 +82,6 @@ export async function DELETE(req: Request) {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || "127.0.0.1";
     const body = await req.json();
 
-    // Auditoría de Seguridad con Lobo Centinela
     const sec = await evaluarSeguridadPeticion({
       ipAddress: ip,
       actionTarget: "admin_expenses_delete",
@@ -70,6 +89,15 @@ export async function DELETE(req: Request) {
     });
     if (!sec.seguro) {
       return NextResponse.json({ error: sec.razon, code: sec.codigoBloqueo }, { status: 403 });
+    }
+
+    // Require verified Coach, Head Coach, or Master HQ session
+    const session = await verifyCoachOrAdmin();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Acceso no autorizado para eliminar gastos." },
+        { status: 401 }
+      );
     }
 
     const { expense_id } = body;

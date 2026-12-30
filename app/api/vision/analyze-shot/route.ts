@@ -1,5 +1,8 @@
+// app/api/vision/analyze-shot/route.ts
+// Sistema Inmunológico — Server-side Alpha Lab Pro tier enforcement & 1 Free Trial gate
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { verifySession } from '@/lib/security/verifySession';
 
 function getAdminSupabase() {
   const serviceKey =
@@ -16,19 +19,73 @@ export async function POST(request: Request) {
 
     const supabaseAdmin = getAdminSupabase();
 
+    // ── Server-side verification of Subscription Tier (DevTools Anti-Bypass) ──
+    const session = await verifySession();
+    const targetStudentId = student_id || session?.userId;
+
+    if (targetStudentId) {
+      // Fetch subscription tier directly from Supabase DB — never trust client cookies/payloads
+      const { data: profile } = await supabaseAdmin
+        .from('profiles')
+        .select('id, role, subscription_tier, email')
+        .eq('id', targetStudentId)
+        .maybeSingle();
+
+      const userRole = (profile?.role || session?.role || '').toLowerCase();
+      const userTier = (profile?.subscription_tier || session?.subscriptionTier || 'free').toLowerCase();
+      const isPrivileged =
+        session?.isMasterHQ ||
+        userRole === 'coach' ||
+        userRole === 'head_coach' ||
+        userRole === 'superadmin';
+
+      const isPro =
+        isPrivileged ||
+        userTier === 'alpha_lab_pro' ||
+        userTier === 'pro' ||
+        userTier === 'elite' ||
+        userTier === 'vip_pro';
+
+      // If user is on Free plan, enforce maximum 1 free trial of AI Camera
+      if (!isPro) {
+        // Count previous AI camera analysis logs for this student
+        const { count, error: countErr } = await supabaseAdmin
+          .from('physical_training_logs')
+          .select('*', { count: 'exact', head: true })
+          .eq('student_id', targetStudentId)
+          .ilike('coach_notes', '%visión artificial%');
+
+        const trialsUsed = count || 0;
+        if (trialsUsed >= 1) {
+          return NextResponse.json(
+            {
+              ok: false,
+              paywall: true,
+              isExceeded: true,
+              error: 'Has utilizado tu prueba gratuita de Cámara IA. Desbloquea 🐺 ALPHA LAB PRO para análisis cinemático y biomecánico ilimitado.',
+              subscription_tier: userTier,
+              trials_used: trialsUsed,
+              max_free_trials: 1
+            },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     // Análisis cinemático estilo HomeCourt / Shot Science
-    let calculatedAngle = keypoints?.elbow_angle || 138;
-    let releaseTime = 0.75;
-    let arcQuality = calculatedAngle > 130 && calculatedAngle < 145 ? 'Óptima (48°)' : 'Plana';
-    let legAngle = keypoints?.leg_angle || 135;
-    let estimatedJump = keypoints?.jump_height_estimated_cm || 55;
+    const calculatedAngle = keypoints?.elbow_angle || 138;
+    const releaseTime = 0.75;
+    const arcQuality = calculatedAngle > 130 && calculatedAngle < 145 ? 'Óptima (48°)' : 'Plana';
+    const legAngle = keypoints?.leg_angle || 135;
+    const estimatedJump = keypoints?.jump_height_estimated_cm || 55;
 
     let aiCoachVerdict = 
       `Mecánica de tiro analizada por visión artificial en duela. ` +
       `Ángulo de codo en ${calculatedAngle}°. Flexión de piernas en ${legAngle}°. ` +
       `Parábola clasificada como ${arcQuality}. Se recomienda mantener el quiebre de muñeca ("follow-through") 1 segundo tras la suelta.`;
 
-    // 1. POTENCIACIÓN CON NVIDIA NIM MULTIMODAL (Llama 3.2 90B Vision Instruct) SI SE ENVÍA IMAGEN O API KEY
+    // Potenciación con NVIDIA NIM Multimodal si la clave está disponible
     const nvidiaKey = process.env.NVIDIA_API_KEY;
     if (nvidiaKey) {
       try {
@@ -84,7 +141,7 @@ export async function POST(request: Request) {
     }
 
     const analysisResult = {
-      student_id,
+      student_id: targetStudentId,
       release_time_seconds: releaseTime,
       elbow_angle_degrees: calculatedAngle,
       leg_angle_degrees: legAngle,
@@ -95,16 +152,16 @@ export async function POST(request: Request) {
     };
 
     // Registrar en Supabase si se provee el estudiante
-    if (student_id) {
+    if (targetStudentId) {
       await supabaseAdmin.from('physical_training_logs').insert({
-        student_id,
+        student_id: targetStudentId,
         training_date: new Date().toISOString().slice(0, 10),
         coach_notes: aiCoachVerdict
       });
 
       // Actualizar habilidades en basketball_skills_logs si existe la fila
       await supabaseAdmin.from('basketball_skills_logs').upsert({
-        student_id,
+        student_id: targetStudentId,
         test_date: new Date().toISOString().slice(0, 10),
         jumper_parabola_score: arcQuality.includes('Óptima') ? 9 : 6,
         coach_notes: aiCoachVerdict

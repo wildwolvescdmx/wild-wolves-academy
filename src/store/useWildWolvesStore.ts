@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { 
+  AthleteDNA,
+  AthleteProfile,
   PlayerProfile, 
   ShootingSession, 
   AttendanceRecord, 
@@ -12,13 +14,14 @@ import {
   TournamentTeamStanding
 } from '../types/wildwolves';
 
-const STORAGE_KEY_PLAYERS = 'ww_cdmx_players_v1';
-const STORAGE_KEY_SHOOTING = 'ww_cdmx_shooting_v1';
-const STORAGE_KEY_ATTENDANCE = 'ww_cdmx_attendance_v1';
+const STORAGE_KEY_PLAYERS = 'ww_cdmx_players_v2_clean';
+const STORAGE_KEY_ACTIVE_PLAYER = 'ww_cdmx_active_player_v2_clean';
+const STORAGE_KEY_SHOOTING = 'ww_cdmx_shooting_v2_clean';
+const STORAGE_KEY_ATTENDANCE = 'ww_cdmx_attendance_v2_clean';
 const STORAGE_KEY_MATCH = 'ww_cdmx_active_match_v1';
 const STORAGE_KEY_STANDINGS = 'ww_cdmx_standings_v1';
 
-export const INITIAL_14_ZONES: Record<CourtZoneId, { name: string; category: 'paint' | 'mid' | 'three' }> = {
+export const INITIAL_14_ZONES: Partial<Record<CourtZoneId, { name: string; category: 'paint' | 'mid' | 'three' }>> = {
   restricted_rim: { name: 'Aro Restringido', category: 'paint' },
   paint: { name: 'Pintura / Poste Bajo', category: 'paint' },
   elbow_left: { name: 'Codo Izquierdo', category: 'mid' },
@@ -35,277 +38,7 @@ export const INITIAL_14_ZONES: Record<CourtZoneId, { name: string; category: 'pa
   three_corner_right: { name: 'Triple Esquina Der', category: 'three' },
 };
 
-export const SEED_PLAYERS: PlayerProfile[] = [
-  // Juvenil
-  {
-    id: 'ww-juv-01',
-    name: 'Mateo Hernández Vega',
-    jerseyNumber: 7,
-    division: 'Juvenil',
-    position: 'Base',
-    heightCm: 178,
-    weightKg: 68,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 46.5,
-      efgPct: 52.8,
-      threePtPct: 37.5,
-      ppg: 16.4,
-      rpg: 4.2,
-      apg: 6.8,
-      totalShotsMade: 182,
-      totalShotsAttempted: 391
-    },
-    biomechanicsScore: 89,
-    status: 'active'
-  },
-  {
-    id: 'ww-juv-02',
-    name: 'Santiago Morales Trejo',
-    jerseyNumber: 11,
-    division: 'Juvenil',
-    position: 'Escolta',
-    heightCm: 184,
-    weightKg: 74,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 49.2,
-      efgPct: 56.4,
-      threePtPct: 41.2,
-      ppg: 19.8,
-      rpg: 5.1,
-      apg: 3.2,
-      totalShotsMade: 210,
-      totalShotsAttempted: 427
-    },
-    biomechanicsScore: 92,
-    status: 'active'
-  },
-  {
-    id: 'ww-juv-03',
-    name: 'Diego Ramírez Luna',
-    jerseyNumber: 23,
-    division: 'Juvenil',
-    position: 'Alero',
-    heightCm: 188,
-    weightKg: 79,
-    dominantHand: 'Izquierda',
-    careerStats: {
-      fgPct: 44.0,
-      efgPct: 48.0,
-      threePtPct: 32.0,
-      ppg: 13.5,
-      rpg: 7.4,
-      apg: 2.1,
-      totalShotsMade: 140,
-      totalShotsAttempted: 318
-    },
-    biomechanicsScore: 84,
-    status: 'active'
-  },
-  {
-    id: 'ww-juv-04',
-    name: 'Emiliano Castro Ríos',
-    jerseyNumber: 34,
-    division: 'Juvenil',
-    position: 'Pívot',
-    heightCm: 196,
-    weightKg: 91,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 58.2,
-      efgPct: 58.2,
-      threePtPct: 15.0,
-      ppg: 15.2,
-      rpg: 11.6,
-      apg: 1.8,
-      totalShotsMade: 170,
-      totalShotsAttempted: 292
-    },
-    biomechanicsScore: 81,
-    status: 'active'
-  },
-
-  // Varonil Libre / Mayor
-  {
-    id: 'ww-var-01',
-    name: 'Rodrigo Mendoza Silva',
-    jerseyNumber: 3,
-    division: 'Varonil',
-    position: 'Base',
-    heightCm: 182,
-    weightKg: 78,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 51.4,
-      efgPct: 58.9,
-      threePtPct: 43.1,
-      ppg: 21.3,
-      rpg: 4.8,
-      apg: 7.9,
-      totalShotsMade: 320,
-      totalShotsAttempted: 622
-    },
-    biomechanicsScore: 95,
-    status: 'active'
-  },
-  {
-    id: 'ww-var-02',
-    name: 'Carlos Alberto Galindo',
-    jerseyNumber: 15,
-    division: 'Varonil',
-    position: 'Alero',
-    heightCm: 191,
-    weightKg: 86,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 47.8,
-      efgPct: 52.3,
-      threePtPct: 35.8,
-      ppg: 17.6,
-      rpg: 8.3,
-      apg: 3.5,
-      totalShotsMade: 265,
-      totalShotsAttempted: 554
-    },
-    biomechanicsScore: 88,
-    status: 'active'
-  },
-  {
-    id: 'ww-var-03',
-    name: 'Alejandro Cruz Peralta',
-    jerseyNumber: 21,
-    division: 'Varonil',
-    position: 'Ala-Pívot',
-    heightCm: 195,
-    weightKg: 94,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 53.0,
-      efgPct: 55.4,
-      threePtPct: 28.5,
-      ppg: 18.2,
-      rpg: 10.4,
-      apg: 2.4,
-      totalShotsMade: 288,
-      totalShotsAttempted: 543
-    },
-    biomechanicsScore: 86,
-    status: 'active'
-  },
-  {
-    id: 'ww-var-04',
-    name: 'Javier ' + 'Lobo' + ' Salgado',
-    jerseyNumber: 33,
-    division: 'Varonil',
-    position: 'Pívot',
-    heightCm: 201,
-    weightKg: 102,
-    dominantHand: 'Ambidiestro',
-    careerStats: {
-      fgPct: 61.2,
-      efgPct: 61.2,
-      threePtPct: 20.0,
-      ppg: 16.9,
-      rpg: 12.8,
-      apg: 2.2,
-      totalShotsMade: 240,
-      totalShotsAttempted: 392
-    },
-    biomechanicsScore: 85,
-    status: 'active'
-  },
-
-  // Femenil
-  {
-    id: 'ww-fem-01',
-    name: 'Valeria Rivas Navarro',
-    jerseyNumber: 4,
-    division: 'Femenil',
-    position: 'Base',
-    heightCm: 168,
-    weightKg: 58,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 48.9,
-      efgPct: 57.2,
-      threePtPct: 42.0,
-      ppg: 18.7,
-      rpg: 3.9,
-      apg: 8.1,
-      totalShotsMade: 245,
-      totalShotsAttempted: 501
-    },
-    biomechanicsScore: 94,
-    status: 'active'
-  },
-  {
-    id: 'ww-fem-02',
-    name: 'Camila Ortiz Delgado',
-    jerseyNumber: 10,
-    division: 'Femenil',
-    position: 'Escolta',
-    heightCm: 174,
-    weightKg: 63,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 50.1,
-      efgPct: 59.0,
-      threePtPct: 44.5,
-      ppg: 22.4,
-      rpg: 5.6,
-      apg: 4.1,
-      totalShotsMade: 290,
-      totalShotsAttempted: 579
-    },
-    biomechanicsScore: 96,
-    status: 'active'
-  },
-  {
-    id: 'ww-fem-03',
-    name: 'Ximena Paredes Flores',
-    jerseyNumber: 14,
-    division: 'Femenil',
-    position: 'Alero',
-    heightCm: 179,
-    weightKg: 69,
-    dominantHand: 'Izquierda',
-    careerStats: {
-      fgPct: 45.6,
-      efgPct: 50.2,
-      threePtPct: 34.0,
-      ppg: 14.8,
-      rpg: 7.8,
-      apg: 3.0,
-      totalShotsMade: 195,
-      totalShotsAttempted: 428
-    },
-    biomechanicsScore: 87,
-    status: 'active'
-  },
-  {
-    id: 'ww-fem-04',
-    name: 'Andrea Montiel Guerrero',
-    jerseyNumber: 25,
-    division: 'Femenil',
-    position: 'Pívot',
-    heightCm: 186,
-    weightKg: 78,
-    dominantHand: 'Derecha',
-    careerStats: {
-      fgPct: 56.4,
-      efgPct: 56.4,
-      threePtPct: 18.0,
-      ppg: 15.6,
-      rpg: 11.2,
-      apg: 1.9,
-      totalShotsMade: 215,
-      totalShotsAttempted: 381
-    },
-    biomechanicsScore: 90,
-    status: 'active'
-  }
-];
+export const SEED_PLAYERS: PlayerProfile[] = [];
 
 export const SEED_DRILLS: DrillRoutine[] = [
   {
@@ -414,7 +147,8 @@ export const SEED_STANDINGS: TournamentTeamStanding[] = [
 ];
 
 export function useWildWolvesStore() {
-  const [players, setPlayers] = useState<PlayerProfile[]>(SEED_PLAYERS);
+  const [players, setPlayers] = useState<PlayerProfile[]>([]);
+  const [activePlayerId, setActivePlayerId] = useState<string>('');
   const [shootingSessions, setShootingSessions] = useState<ShootingSession[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [standings, setStandings] = useState<TournamentTeamStanding[]>(SEED_STANDINGS);
@@ -428,9 +162,17 @@ export function useWildWolvesStore() {
       const storedPlayers = localStorage.getItem(STORAGE_KEY_PLAYERS);
       if (storedPlayers) {
         const parsed = JSON.parse(storedPlayers);
-        if (Array.isArray(parsed) && parsed.length > 0) setPlayers(parsed);
+        if (Array.isArray(parsed)) {
+          setPlayers(parsed);
+        }
       } else {
-        localStorage.setItem(STORAGE_KEY_PLAYERS, JSON.stringify(SEED_PLAYERS));
+        setPlayers([]);
+        localStorage.setItem(STORAGE_KEY_PLAYERS, JSON.stringify([]));
+      }
+
+      const storedActivePlayer = localStorage.getItem(STORAGE_KEY_ACTIVE_PLAYER);
+      if (storedActivePlayer) {
+        setActivePlayerId(storedActivePlayer);
       }
 
       const storedShooting = localStorage.getItem(STORAGE_KEY_SHOOTING);
@@ -485,6 +227,28 @@ export function useWildWolvesStore() {
 
   const updatePlayer = (id: string, partial: Partial<PlayerProfile>) => {
     const updated = players.map(p => p.id === id ? { ...p, ...partial } : p);
+    savePlayers(updated);
+  };
+
+  const updateActivePlayerId = (id: string): void => {
+    setActivePlayerId(id);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_PLAYER, id);
+    }
+  };
+
+  const updateAthleteDNA = (athleteId: string, dna: AthleteDNA): void => {
+    const updated = players.map(p => {
+      if (p.id === athleteId) {
+        return {
+          ...p,
+          dna,
+          position: dna.position || p.position,
+          subscriptionTier: dna.subscriptionTier || p.subscriptionTier,
+        };
+      }
+      return p;
+    });
     savePlayers(updated);
   };
 
@@ -617,6 +381,10 @@ export function useWildWolvesStore() {
   return {
     players,
     filteredPlayers,
+    activePlayerId,
+    activePlayer: players.find(p => p.id === activePlayerId) || players[0],
+    updateActivePlayerId,
+    updateAthleteDNA,
     shootingSessions,
     attendanceRecords,
     standings,

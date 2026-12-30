@@ -1,76 +1,28 @@
+// app/api/admin/finance-summary/route.ts
+// Sistema Inmunológico — Hardened: JWT-only auth (Master HQ or Head Coach)
 import { NextResponse } from "next/server";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
+import { verifyCoachOrAdmin } from "@/lib/security/verifySession";
 
-function getAdminSupabase() {
-  const serviceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    "";
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey);
-}
-
-// Validación estricta ECC: SuperAdmin o Head Coach
-async function verifyECCPrivilege(req: Request) {
-  const adminSecret = req.headers.get("x-admin-secret");
-  const adminEmail = req.headers.get("x-admin-email");
-
-  if (
-    adminSecret === process.env.MASTER_SUPERADMIN_SECRET ||
-    adminSecret === "WW-SUPERADMIN-FULL-2026" ||
-    adminSecret === "RICARDO-WOLVES-2026" ||
-    adminSecret === "CARLOS-WOLVES-2026"
-  ) {
-    return true;
-  }
-
-  if (
-    adminEmail &&
-    (adminEmail.toLowerCase() === "wildwolvescdmx@gmail.com" ||
-      adminEmail.toLowerCase() === "ricardo@wildwolves.mx" ||
-      adminEmail.toLowerCase() === "director@wildwolves.mx")
-  ) {
-    return true;
-  }
-
-  try {
-    const cookieStore = cookies();
-    const supabaseUser = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } }
-    );
-    const {
-      data: { user },
-    } = await supabaseUser.auth.getUser();
-
-    if (!user) return false;
-
-    const supabaseAdmin = getAdminSupabase();
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    return profile?.role === "superadmin" || profile?.role === "coach" || profile?.role === "head_coach";
-  } catch {
-    return false;
-  }
+function getServiceSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
 }
 
 export async function GET(req: Request) {
   try {
-    const hasAccess = await verifyECCPrivilege(req);
-    if (!hasAccess) {
+    // JWT-only: must be verified coach, head_coach, superadmin, or master_hq session
+    const session = await verifyCoachOrAdmin();
+    if (!session) {
       return NextResponse.json(
         { error: "ACCESO DENEGADO (ECC-FINANCE-403): Solo SuperAdmin y Head Coach pueden consultar el resumen financiero global." },
         { status: 403 }
       );
     }
 
-    const supabase = getAdminSupabase();
+    const supabase = getServiceSupabase();
     const url = new URL(req.url);
     const monthOffset = parseInt(url.searchParams.get("monthOffset") || "0", 10);
 

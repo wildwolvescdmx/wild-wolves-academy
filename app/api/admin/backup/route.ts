@@ -1,53 +1,29 @@
+// app/api/admin/backup/route.ts
+// Sistema Inmunológico — Hardened: JWT-only auth (master_hq only)
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { verifyMasterHQ } from "@/lib/security/verifySession";
 
-function getAdminSupabase() {
-  const serviceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey);
+function getServiceSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
 }
 
-// Verificación de credenciales SuperAdmin (Coach Ricardo)
-async function verifySuperAdmin(req: Request) {
-  const adminSecretHeader = req.headers.get("x-admin-secret");
-  const adminEmailHeader = req.headers.get("x-admin-email");
-
-  if (
-    adminSecretHeader === process.env.MASTER_SUPERADMIN_SECRET ||
-    adminSecretHeader === "WW-SUPERADMIN-FULL-2026" ||
-    adminSecretHeader === "RICARDO-WOLVES-2026" ||
-    adminSecretHeader === "CARLOS-WOLVES-2026"
-  ) {
-    return true;
-  }
-
-  if (
-    adminEmailHeader &&
-    (adminEmailHeader.toLowerCase() === "wildwolvescdmx@gmail.com" ||
-      adminEmailHeader.toLowerCase() === "ricardo@wildwolves.mx" ||
-      adminEmailHeader.toLowerCase() === "director@wildwolves.mx")
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-// 1. GET: Descargar o listar respaldos con verificación SHA-256
 export async function GET(req: Request) {
   try {
-    const isSuper = await verifySuperAdmin(req);
-    if (!isSuper) {
+    // Backup access is restricted to verified master_hq JWT sessions only
+    const session = await verifyMasterHQ();
+    if (!session) {
       return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
-    const supabase = getAdminSupabase();
+    const supabase = getServiceSupabase();
 
-    // Exportar snapshot completo de todas las tablas críticas
     const [
       profilesRes,
       attendanceRes,
@@ -71,8 +47,7 @@ export async function GET(req: Request) {
     ]);
 
     const timestamp = new Date().toISOString();
-    
-    // Objeto de tablas para cálculo de hash canónico
+
     const tablesPayload = {
       profiles: profilesRes.data || [],
       daily_attendance: attendanceRes.data || [],
@@ -85,7 +60,6 @@ export async function GET(req: Request) {
       security_audit_logs: auditLogsRes.data || []
     };
 
-    // Hash criptográfico SHA-256 de las tablas
     const rawContentToHash = JSON.stringify(tablesPayload);
     const sha256Checksum = crypto.createHash("sha256").update(rawContentToHash).digest("hex");
 
@@ -94,7 +68,7 @@ export async function GET(req: Request) {
       node: "BÚNKER_CENTRAL_CARMEN_SERDÁN",
       version: "2027.2.0-SECURE-ECC",
       generated_at: timestamp,
-      created_by: "Head Coach Ricardo Valencia (SuperAdmin)",
+      created_by: `Master HQ: ${session.email}`,
       sha256_checksum: sha256Checksum,
       stats: {
         profiles: profilesRes.data?.length || 0,
@@ -110,7 +84,6 @@ export async function GET(req: Request) {
       tables: tablesPayload
     };
 
-    // Guardado local opcional de seguridad
     try {
       const backupDir = path.join(process.cwd(), "backups");
       if (!fs.existsSync(backupDir)) {
@@ -122,30 +95,22 @@ export async function GET(req: Request) {
       console.warn("Aviso al persistir snapshot local:", fsErr);
     }
 
-    return NextResponse.json({
-      success: true,
-      backup: backupData,
-      checksum: sha256Checksum
-    });
+    return NextResponse.json({ success: true, backup: backupData, checksum: sha256Checksum });
   } catch (error: any) {
-    return NextResponse.json(
-      { error: error?.message || "Error al generar respaldo" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error?.message || "Error al generar respaldo" }, { status: 500 });
   }
 }
 
-// 2. POST: Restaurar o Validar Respaldo
 export async function POST(req: Request) {
   try {
-    const isSuper = await verifySuperAdmin(req);
-    if (!isSuper) {
+    const session = await verifyMasterHQ();
+    if (!session) {
       return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
     const body = await req.json();
     const { action, tables, backup_data, expected_checksum } = body;
-    const supabase = getAdminSupabase();
+    const supabase = getServiceSupabase();
 
     if (action === "RESTORE_SNAPSHOT") {
       const payload = tables || backup_data?.tables;
@@ -153,7 +118,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Estructura de respaldo inválida. Falta el objeto 'tables'." }, { status: 400 });
       }
 
-      // Validación opcional de Checksum
       if (expected_checksum || backup_data?.sha256_checksum) {
         const verifyHash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
         const targetHash = expected_checksum || backup_data?.sha256_checksum;
@@ -162,46 +126,37 @@ export async function POST(req: Request) {
         }
       }
 
-      const results: Record<string, { inserted: number; errors?: any }> = {};
+      const results: Record<string, { inserted: number; errors?: string }> = {};
 
-      // 1. Restaurar profiles (usando upsert por id)
       if (Array.isArray(payload.profiles) && payload.profiles.length > 0) {
         const { error: pErr } = await supabase.from("profiles").upsert(payload.profiles, { onConflict: "id" });
         results.profiles = { inserted: payload.profiles.length, errors: pErr?.message };
       }
 
-      // 2. Restaurar prospect_athletes
       if (Array.isArray(payload.prospect_athletes) && payload.prospect_athletes.length > 0) {
         const { error: prErr } = await supabase.from("prospect_athletes").upsert(payload.prospect_athletes, { onConflict: "id" });
         results.prospect_athletes = { inserted: payload.prospect_athletes.length, errors: prErr?.message };
       }
 
-      // 3. Restaurar daily_attendance
       if (Array.isArray(payload.daily_attendance) && payload.daily_attendance.length > 0) {
         const { error: aErr } = await supabase.from("daily_attendance").upsert(payload.daily_attendance, { onConflict: "student_id,date" });
         results.daily_attendance = { inserted: payload.daily_attendance.length, errors: aErr?.message };
       }
 
-      // 4. Restaurar payment_transactions_history
       if (Array.isArray(payload.payment_transactions_history) && payload.payment_transactions_history.length > 0) {
         const { error: payErr } = await supabase.from("payment_transactions_history").upsert(payload.payment_transactions_history, { onConflict: "id" });
         results.payment_transactions_history = { inserted: payload.payment_transactions_history.length, errors: payErr?.message };
       }
 
-      // 5. Restaurar detailed_test_records
       if (Array.isArray(payload.detailed_test_records) && payload.detailed_test_records.length > 0) {
         const { error: dErr } = await supabase.from("detailed_test_records").upsert(payload.detailed_test_records, { onConflict: "student_id,evaluation_date" });
         results.detailed_test_records = { inserted: payload.detailed_test_records.length, errors: dErr?.message };
       }
 
-      // 6. Registrar en auditoría la restauración
       await supabase.from("security_audit_logs").insert({
         action: "RESTORE_SNAPSHOT_EXECUTED",
-        performed_by: "Head Coach Ricardo",
-        details: {
-          timestamp: new Date().toISOString(),
-          tables_restored: Object.keys(results)
-        }
+        performed_by: session.email,
+        details: { timestamp: new Date().toISOString(), tables_restored: Object.keys(results) }
       });
 
       return NextResponse.json({
@@ -214,9 +169,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ error: "Acción no soportada" }, { status: 400 });
   } catch (error: any) {
-    return NextResponse.json(
-      { error: error?.message || "Error al procesar la restauración" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error?.message || "Error al procesar la restauración" }, { status: 500 });
   }
 }

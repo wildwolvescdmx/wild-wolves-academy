@@ -333,7 +333,7 @@ function LoginContent() {
         setSuccessMsg(`¡Bienvenido! Accediendo como ${userRole.toUpperCase()}...`);
 
         // Redirección inteligente respetando query params o según rol
-        const redirectParam = searchParams.get("redirect");
+        const redirectParam = searchParams.get("redirect") || searchParams.get("next");
         const isTargetGuardian = 
           userRole === "guardian" || 
           userRole === "parent" || 
@@ -342,9 +342,11 @@ function LoginContent() {
           userEmail.toLowerCase().includes("tutor");
 
         setTimeout(() => {
-          if (redirectParam && (userRole === "coach" || userRole === "superadmin")) {
+          if (redirectParam && (userRole === "coach" || userRole === "superadmin" || userRole === "owner_admin" || userRole === "admin")) {
             window.location.href = redirectParam;
-          } else if (userRole === "superadmin") {
+          } else if (redirectParam && !redirectParam.includes("bunker") && !redirectParam.includes("coach")) {
+            window.location.href = redirectParam;
+          } else if (userRole === "superadmin" || userRole === "owner_admin" || userRole === "admin") {
             window.location.href = "/master-bunker-hq";
           } else if (userRole === "coach") {
             window.location.href = "/dashboard-coach";

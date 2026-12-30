@@ -1,10 +1,12 @@
 // app/api/sync-attendance/route.ts
+// Sistema Inmunológico — Hardened: JWT-only auth (coach or admin required)
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { evaluarSeguridadPeticion } from "@/lib/lobo-centinela-guard";
 import { DailyAttendanceRow } from "@/lib/types/database";
+import { verifyCoachOrAdmin } from "@/lib/security/verifySession";
 
-function getAdminSupabase() {
+function getServiceSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dgzuttxfmrfcgsceczql.supabase.co";
   const serviceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -28,6 +30,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: sec.razon, code: sec.codigoBloqueo }, { status: 403 });
     }
 
+    // Strict JWT session verification — only coach or admin can sync attendance
+    const session = await verifyCoachOrAdmin();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Acceso no autorizado: Se requiere sesión de Coach o Administrador verificada." },
+        { status: 401 }
+      );
+    }
+
     const records = Array.isArray(body) ? body : (body.records || [body]);
     if (!Array.isArray(records) || records.length === 0) {
       return NextResponse.json(
@@ -36,7 +47,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabaseAdmin = getAdminSupabase();
+    const supabaseAdmin = getServiceSupabase();
     const results = {
       processed: 0,
       errors: [] as string[],

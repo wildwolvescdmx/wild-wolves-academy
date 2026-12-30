@@ -58,6 +58,9 @@ import VideoApprovalPanel from "@/components/video-library/VideoApprovalPanel";
 import ActivationCodeManager from "@/components/ActivationCodeManager";
 import FinancialMetricsBunker from "@/components/FinancialMetricsBunker";
 import DebtControlTable from "@/components/DebtControlTable";
+import RealFinancesLedger from "@/components/bunker/RealFinancesLedger";
+import ExerciseCatalogManager from "@/components/bunker/ExerciseCatalogManager";
+import ExternalLeadsInbox from "@/components/bunker/ExternalLeadsInbox";
 import { 
   FinancialBunkerMetrics, 
   DebtorAthleteRecord, 
@@ -74,7 +77,7 @@ function MasterBunkerHQContent() {
   const [secretKey, setSecretKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [adminLabel, setAdminLabel] = useState("COACH RICARDO • FUNDADOR & DIRECTOR GENERAL");
-  const [activeTab, setActiveTab] = useState<"attendance" | "shot_ai" | "finance" | "roster_community" | "security_sentinel" | "smart_placement" | "roster_becas" | "retroactivo" | "test_day" | "home_training" | "guardians" | "coaches" | "whatsapp_crm" | "video_approval" | "activation_codes">("attendance");
+  const [activeTab, setActiveTab] = useState<"attendance" | "shot_ai" | "finance" | "roster_community" | "security_sentinel" | "smart_placement" | "roster_becas" | "retroactivo" | "test_day" | "home_training" | "guardians" | "coaches" | "whatsapp_crm" | "video_approval" | "activation_codes" | "custom_catalog" | "external_leads">("attendance");
   const [rosterSubView, setRosterSubView] = useState<"all_roster" | "guardians" | "smart_placement" | "whatsapp" | "staff_coaches">("all_roster");
   const [attendanceSubView, setAttendanceSubView] = useState<"command" | "historical" | "combine" | "test_day_ovr">("command");
   const [selectedAthleteForTestDay, setSelectedAthleteForTestDay] = useState<string>("");
@@ -550,7 +553,14 @@ function MasterBunkerHQContent() {
           if (isCancelled) return;
 
           const dbRole = typeof profile?.role === "string" ? profile.role : "";
-          const isSuper = dbRole === "superadmin" || storedRole === "superadmin" || isFounderDirector;
+          const isSuper = 
+            dbRole === "superadmin" || 
+            dbRole === "owner_admin" || 
+            dbRole === "admin" ||
+            storedRole === "superadmin" || 
+            storedRole === "owner_admin" ||
+            storedRole === "admin" ||
+            isFounderDirector;
 
           if (isSuper) {
             const label = effectiveEmail === "carlos@wildwolves.mx"
@@ -841,6 +851,14 @@ function MasterBunkerHQContent() {
         </div>
         <div className="w-full flex flex-wrap items-center gap-2 pt-2 sm:pt-0">
           <DemoRoleSwitcher currentRole="superadmin" variant="header" />
+          <Link
+            href="/pwa?tab=portal_coach"
+            className="flex items-center gap-1.5 text-xs bg-rose-950/60 border border-rose-500/40 px-3.5 py-2.5 rounded-xl text-rose-300 hover:text-white transition cursor-pointer font-bold shrink-0"
+            title="Abrir Combine Leaderboard y Scrimmage PWA"
+          >
+            <Crown className="w-3.5 h-3.5 text-rose-400" />
+            <span>Master HQ PWA</span>
+          </Link>
           <button
             onClick={() => {
               setAdminAdjustInitialData(null);
@@ -1020,6 +1038,34 @@ function MasterBunkerHQContent() {
           <span className="uppercase tracking-tight text-[11px] font-black">7. Folios & Planes</span>
           <span className="text-[9px] text-zinc-300 font-normal">Generador 30 Días • Cupón</span>
         </button>
+
+        {/* HUB 8: CATÁLOGO DE EJERCICIOS EXTENSIBLE */}
+        <button
+          onClick={() => setActiveTab("custom_catalog")}
+          className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
+            activeTab === "custom_catalog"
+              ? "bg-[#d1fe17] text-black border-[#d1fe17] shadow-lg shadow-lime-500/30 font-black"
+              : "bg-[#10141e] text-zinc-400 hover:text-white border-zinc-800 hover:border-zinc-700"
+          }`}
+        >
+          <Settings className="w-5 h-5 text-[#d1fe17]" />
+          <span className="uppercase tracking-tight text-[11px] font-black">8. Catálogo Ejercicios</span>
+          <span className="text-[9px] text-zinc-400 font-normal">Baloncesto & Carga Física</span>
+        </button>
+
+        {/* HUB 9: USUARIOS EXTERNOS & PROSPECTOS */}
+        <button
+          onClick={() => setActiveTab("external_leads")}
+          className={`p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer border ${
+            activeTab === "external_leads"
+              ? "bg-sky-500 text-black border-sky-400 shadow-lg shadow-sky-500/30 font-black"
+              : "bg-[#10141e] text-zinc-400 hover:text-white border-zinc-800 hover:border-zinc-700"
+          }`}
+        >
+          <Users className="w-5 h-5 text-sky-400" />
+          <span className="uppercase tracking-tight text-[11px] font-black">9. Externos & Leads</span>
+          <span className="text-[9px] text-zinc-400 font-normal">Lane Público • Referidos</span>
+        </button>
       </div>
 
       {/* CONTENIDO DE PESTAÑAS */}
@@ -1161,6 +1207,9 @@ function MasterBunkerHQContent() {
 
       {activeTab === "finance" && (
         <div className="space-y-6 animate-fade-in">
+          {/* NUEVO LIBRO FINANCIERO LIMPIO EN $0 (INGRESOS, EGRESOS, CORTE DEL DÍA Y RECIBOS) */}
+          <RealFinancesLedger />
+
           {/* TABLA INTERACTIVA DE CONTROL DE ADEUDOS (WHATSAPP 1-TAP Y CONDONACIÓN) */}
           <ErrorBoundary fallbackTitle="Tabla de Control de Adeudos en Pausa">
             <DebtControlTable />
@@ -1550,6 +1599,20 @@ function MasterBunkerHQContent() {
           <ErrorBoundary fallbackTitle="Gestor de Folios de Activación en Pausa">
             <ActivationCodeManager />
           </ErrorBoundary>
+        </div>
+      )}
+
+      {/* HUB 8: CATÁLOGO DE EJERCICIOS EXTENSIBLE */}
+      {activeTab === "custom_catalog" && (
+        <div className="space-y-6 animate-fade-in">
+          <ExerciseCatalogManager />
+        </div>
+      )}
+
+      {/* HUB 9: USUARIOS EXTERNOS & PROSPECTOS */}
+      {activeTab === "external_leads" && (
+        <div className="space-y-6 animate-fade-in">
+          <ExternalLeadsInbox />
         </div>
       )}
       </div>

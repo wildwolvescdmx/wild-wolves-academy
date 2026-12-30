@@ -7,20 +7,23 @@ import {
   X, 
   LayoutDashboard, 
   Crosshair, 
-  Flame, 
   Calendar, 
-  Trophy, 
   Users, 
-  DollarSign, 
   ShieldCheck, 
   Volume2, 
   Mic, 
   MicOff, 
-  ChevronRight,
-  LogOut,
-  Sparkles
+  ChevronRight, 
+  LogOut, 
+  Sparkles, 
+  Layers, 
+  Dumbbell, 
+  HeartHandshake, 
+  DollarSign,
+  Flame
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { useSubscriptionTier } from '@/hooks/useSubscriptionTier';
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -36,6 +39,7 @@ export default function MobileDrawer({
   currentUserEmail = ''
 }: MobileDrawerProps) {
   const pathname = usePathname();
+  const { isPro } = useSubscriptionTier();
   const [fenrirListening, setFenrirListening] = useState(false);
   const [fenrirStatus, setFenrirStatus] = useState('Fenrir IA Listo');
 
@@ -56,299 +60,360 @@ export default function MobileDrawer({
     };
   }, [isOpen]);
 
-  const isOwner = currentUserEmail === 'wildwolvescdmx@gmail.com';
+  const isOwner = currentUserEmail === 'wildwolvescdmx@gmail.com' || currentUserRole === 'superadmin' || currentUserRole === 'coach';
+  const isGuardian = currentUserRole === 'guardian' || currentUserRole === 'parent';
+  const isStudent = currentUserRole === 'student';
 
-  const menuSections = [
+  // 1. SECCIONES FREE (CLUB WILD WOLVES)
+  const freeClubSections = [
     {
-      id: 'panel_central',
-      label: 'Panel Central',
-      sublabel: 'Resumen & KPIs',
-      href: '/pwa',
-      icon: LayoutDashboard,
-      badge: 'PRO',
-      highlight: false
-    },
-    {
-      id: 'estudio_tiro',
-      label: 'Estudio de Tiro IA',
-      sublabel: 'Cámara + Calibración + Makes/Miss',
-      href: '/pwa?tab=cancha',
-      icon: Crosshair,
-      badge: 'IA 3D',
-      highlight: true
-    },
-    {
-      id: 'mapa_calor',
-      label: 'Mapa de Calor 14 Zonas',
-      sublabel: 'Statastic & Hooper AI Analytics',
-      href: '/pwa?tab=cancha',
-      icon: Flame,
-      badge: 'FIBA',
-      highlight: false
+      id: 'perfil_club',
+      label: 'Mi Perfil & DNA',
+      sublabel: 'Roster, Posición & Estadísticas',
+      href: '/pwa?tab=club',
+      icon: Users,
+      badge: 'FREE'
     },
     {
       id: 'duela_asistencia',
       label: 'Duela & Asistencia',
-      sublabel: 'Pase 1-Tap & Entrenos/Agilidad',
+      sublabel: 'Pase 1-Tap & Registro Manual',
+      href: '/pwa?tab=asistencia',
+      icon: Crosshair,
+      badge: 'FREE'
+    },
+    {
+      id: 'fisico_progression',
+      label: 'Preparación Física & Combine',
+      sublabel: '9 Tiers, Balística de Tiro & Readiness',
+      href: '/pwa?tab=fisico',
+      icon: Flame,
+      badge: 'NUEVO'
+    },
+    {
+      id: 'portal_alumno_free',
+      label: 'Portal Alumno 14 Zonas',
+      sublabel: 'Mapa de Calor & Drills de Cuerda',
+      href: '/pwa?tab=portal_alumno',
+      icon: Crosshair,
+      badge: 'NUEVO'
+    },
+    {
+      id: 'pizarra_tactica',
+      label: 'Pizarra & Jugadas Base',
+      sublabel: 'Playbook Oficial Animado & Scrimmage',
+      href: '/pwa?tab=pizarra',
+      icon: Layers,
+      badge: 'ANIMADO'
+    },
+    {
+      id: 'entrenos_base',
+      label: 'Entrenos Base',
+      sublabel: 'Fundamentos & Salto de Cuerda HIIT',
       href: '/pwa?tab=entrenos',
-      icon: Calendar,
-      badge: '1-TAP',
-      highlight: false
-    },
-    {
-      id: 'torneos_pizarra',
-      label: 'Torneos & Pizarra',
-      sublabel: 'Live Ticker & Tablas Competize',
-      href: '/pwa?tab=partidos',
-      icon: Trophy,
-      badge: 'VIVO',
-      highlight: false
-    },
-    {
-      id: 'roster_finanzas',
-      label: 'Roster & Finanzas',
-      sublabel: 'Atletas, Familias & Arqueo',
-      href: '/pwa?tab=club',
-      icon: Users,
-      badge: 'CLUB',
-      highlight: false
-    },
+      icon: Dumbbell,
+      badge: 'FREE'
+    }
   ];
 
-  const adminShortcuts = [
+  // 2. SECCIONES DE PAGO (ALPHA LAB PRO)
+  const proSections = [
     {
-      label: 'Búnker SuperAdmin HQ',
+      id: 'alpha_lab_pro',
+      label: '🐺 Alpha Lab Pro (Cámara IA)',
+      sublabel: 'Visión IA, Biomecánica 33 Pts & Radar',
+      href: '/pwa?tab=alphalab',
+      icon: Sparkles,
+      badge: isPro ? 'ACTIVO' : 'PRO',
+      highlight: true
+    },
+    {
+      id: 'portal_alumno_pro',
+      label: '🐺 Portal Alumno Alpha Pro',
+      sublabel: 'Telemetría eFG%, Slo-Mo & Ídolos',
+      href: '/pwa?tab=portal_alumno_pro',
+      icon: Sparkles,
+      badge: 'PRO',
+      highlight: true
+    }
+  ];
+
+  // 3. VISTAS ESPECÍFICAS DE ROL
+  const roleSpecificLinks = [
+    {
+      label: 'Portal Papá / Tutor ($50/Clase)',
+      sublabel: 'Asistencia, Cuotas & WhatsApp',
+      href: '/pwa?tab=portal_tutor',
+      icon: HeartHandshake,
+      visible: true
+    },
+    {
+      label: 'Portal Coach Master HQ',
+      sublabel: 'Combine Leaderboard & Pase Masivo',
+      href: '/pwa?tab=portal_coach',
+      icon: ShieldCheck,
+      visible: isOwner
+    },
+    {
+      label: 'Comando Master HQ',
+      sublabel: 'Arqueo de Caja, Altas & Búnker',
       href: '/master-bunker-hq',
       icon: ShieldCheck,
       visible: isOwner
     },
     {
       label: 'Portal Coach en Duela',
+      sublabel: 'Pase de Lista Masivo & Métricas',
       href: '/dashboard-coach',
       icon: Users,
-      visible: isOwner || currentUserRole === 'coach' || currentUserRole === 'superadmin'
-    },
-    {
-      label: 'Portal Atleta',
-      href: '/dashboard-student',
-      icon: Users,
-      visible: isOwner || currentUserRole === 'student'
+      visible: isOwner
     }
   ];
 
   const handleGlobalSignOut = async () => {
     try {
       await supabase.auth.signOut();
-    } catch {}
+    } catch (e) {
+      console.warn('SignOut error:', e);
+    }
     if (typeof window !== 'undefined') {
       localStorage.removeItem('ww_user_role');
       localStorage.removeItem('ww_user_email');
-      document.cookie = 'user_role=; path=/; max-age=0';
-      document.cookie = 'user_email=; path=/; max-age=0';
+      localStorage.removeItem('ww_student_name');
+      localStorage.removeItem('ww_target_name');
+      document.cookie = "user_role=; path=/; max-age=0";
+      document.cookie = "user_email=; path=/; max-age=0";
+      window.dispatchEvent(new Event('auth_changed'));
       window.location.href = '/login';
     }
   };
 
-  const toggleFenrirQuick = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      if (!fenrirListening) {
-        setFenrirListening(true);
-        setFenrirStatus('Escuchando orden...');
-        const utter = new SpeechSynthesisUtterance('Sistemas listos en duela, Coach.');
-        utter.lang = 'es-MX';
-        window.speechSynthesis.speak(utter);
-        setTimeout(() => {
-          setFenrirListening(false);
-          setFenrirStatus('Fenrir IA Listo');
-        }, 3000);
-      } else {
-        window.speechSynthesis.cancel();
+  const toggleFenrirVoice = () => {
+    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      setFenrirStatus('Voz no soportada');
+      return;
+    }
+
+    if (fenrirListening) {
+      setFenrirListening(false);
+      setFenrirStatus('Fenrir IA Listo');
+    } else {
+      setFenrirListening(true);
+      setFenrirStatus('Escuchando orden...');
+      setTimeout(() => {
         setFenrirListening(false);
-        setFenrirStatus('Fenrir IA Listo');
-      }
+        setFenrirStatus('Listo para órdenes');
+      }, 5000);
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-[100] flex">
-      {/* Backdrop oscuro translúcido */}
-      <div 
+    <>
+      {/* Backdrop oscuro */}
+      <div
         onClick={onClose}
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
+        className={`fixed inset-0 z-50 bg-black/85 backdrop-blur-sm transition-opacity duration-300 ${
+          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        aria-hidden="true"
       />
 
-      {/* Drawer Lateral Izquierdo */}
-      <div className="relative w-[280px] max-w-[82vw] h-full bg-[#0c0f17] border-r border-[#27272a] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200 font-sans select-none text-zinc-100">
-        
-        {/* Cabecera del Drawer con Branding & Botón Cerrar */}
-        <div className="p-4 border-b border-[#27272a] flex items-center justify-between bg-[#121622]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#d1fe17] text-black font-black font-mono text-sm flex items-center justify-center shadow-[0_0_12px_rgba(209,254,23,0.4)]">
+      {/* Drawer deslizante desde la izquierda */}
+      <aside
+        className={`fixed top-0 bottom-0 left-0 z-50 w-[280px] max-w-[82vw] bg-[#0c0d10] border-r border-[#27272a] shadow-2xl flex flex-col transition-transform duration-300 ease-out font-sans ${
+          isOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Encabezado del Drawer */}
+        <div className="p-3.5 border-b border-[#27272a] flex items-center justify-between bg-[#121215]">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[#d1fe17] flex items-center justify-center text-black font-black text-sm font-mono shadow-[0_0_12px_rgba(209,254,23,0.3)] shrink-0">
               WW
             </div>
-            <div>
-              <span className="text-xs font-black uppercase tracking-tight text-white block leading-none">
+            <div className="min-w-0">
+              <span className="font-black text-xs uppercase tracking-tight text-white block leading-none truncate">
                 Wild Wolves <span className="text-[#d1fe17]">CDMX</span>
               </span>
-              <span className="text-[10px] text-zinc-400 font-mono">
-                Carmen Serdán OS
+              <span className="text-[9px] font-mono text-zinc-400 block mt-0.5 truncate">
+                Deportivo Carmen Serdán
               </span>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-[#181d2c] hover:bg-zinc-800 text-zinc-400 hover:text-white transition"
-            aria-label="Cerrar navegación"
+            className="p-1.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer text-xs font-bold shrink-0"
+            aria-label="Cerrar menú lateral"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* FENRIR • VOZ INTEGRADO DE FORMA LIMPIA EN EL DRAWER */}
-        <div className="p-3 bg-[#101420] border-b border-[#27272a]">
-          <div className="flex items-center justify-between bg-[#07090f] border border-orange-500/40 p-2.5 rounded-2xl">
-            <div className="flex items-center gap-2.5">
-              <div className="relative w-8 h-8 rounded-full overflow-hidden border border-orange-400 shrink-0">
-                <img src="/assets/fenrir/avatar.webp" alt="Fenrir" className="w-full h-full object-cover" />
-                <span className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-black ${
-                  fenrirListening ? 'bg-cyan-400 animate-ping' : 'bg-emerald-400'
-                }`} />
-              </div>
-              <div>
-                <span className="text-[10px] font-mono font-bold text-orange-400 block leading-tight">
-                  FENRIR • COPILOTO
-                </span>
-                <span className="text-[9px] text-zinc-400 font-mono">
-                  {fenrirStatus}
-                </span>
-              </div>
+        {/* FENRIR • ASISTENTE DE VOZ INTEGRADO EN EL DRAWER */}
+        <div className="p-3 bg-[#121215] border-b border-[#27272a]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className={`w-2.5 h-2.5 rounded-full ${fenrirListening ? 'bg-red-500 animate-ping' : 'bg-[#d1fe17]'}`} />
+              <span className="text-xs font-black uppercase text-white tracking-wide">
+                FENRIR • VOZ
+              </span>
             </div>
-
-            <button
-              onClick={toggleFenrirQuick}
-              className={`p-2 rounded-xl transition ${
-                fenrirListening
-                  ? 'bg-cyan-500 text-black shadow-lg shadow-cyan-500/50 animate-pulse'
-                  : 'bg-orange-600 hover:bg-orange-500 text-white'
-              }`}
-              title="Activar Fenrir por voz"
-            >
-              {fenrirListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            </button>
+            <span className="text-[9px] font-mono text-zinc-400">
+              {fenrirStatus}
+            </span>
           </div>
+
+          <button
+            onClick={toggleFenrirVoice}
+            className={`w-full mt-2 py-1.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+              fenrirListening
+                ? 'bg-red-500/20 text-red-400 border-red-500/40 animate-pulse'
+                : 'bg-[#09090b] text-zinc-300 border-[#27272a] hover:border-[#d1fe17]/40 hover:text-[#d1fe17]'
+            }`}
+          >
+            {fenrirListening ? <Mic className="w-3.5 h-3.5 text-red-400" /> : <MicOff className="w-3.5 h-3.5" />}
+            <span>{fenrirListening ? 'Grabando comando...' : 'Micrófono de Duela'}</span>
+          </button>
         </div>
 
-        {/* LISTA PRINCIPAL DE LOS 6 MÓDULOS DEPORTIVOS */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-1.5 scrollbar-none">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 px-2 block pt-1">
-            Módulos de Rendimiento
-          </span>
+        {/* LISTA DE NAVEGACIÓN MODULAR RBAC */}
+        <nav className="flex-1 overflow-y-auto p-3 space-y-3">
+          {/* GRUPO 1: CLUB WILD WOLVES (FREE) */}
+          <div className="space-y-1.5">
+            <div className="px-2 pb-0.5">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-400 font-extrabold flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#d1fe17]" />
+                Club Wild Wolves (Free)
+              </span>
+            </div>
 
-          {menuSections.map((item) => {
-            const Icon = item.icon;
-            const isMatch = pathname === item.href || (item.href.startsWith('/pwa') && pathname === '/pwa');
-
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                onClick={onClose}
-                className={`w-full p-2.5 rounded-xl flex items-center justify-between text-left transition group ${
-                  item.highlight
-                    ? 'bg-[#d1fe17]/10 hover:bg-[#d1fe17]/20 border border-[#d1fe17]/30 text-white'
-                    : isMatch
-                    ? 'bg-[#181d2c] text-white border border-[#27272a]'
-                    : 'hover:bg-[#141926] text-zinc-300 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`p-1.5 rounded-lg ${
-                    item.highlight 
-                      ? 'bg-[#d1fe17] text-black' 
-                      : 'bg-[#181d2c] text-[#d1fe17]'
-                  }`}>
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold block leading-tight">
-                      {item.label}
-                    </span>
-                    <span className="text-[9px] text-zinc-500 font-mono tracking-tight block">
-                      {item.sublabel}
-                    </span>
-                  </div>
-                </div>
-
-                <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full font-bold ${
-                  item.highlight
-                    ? 'bg-[#d1fe17] text-black'
-                    : 'bg-[#27272a] text-zinc-400'
-                }`}>
-                  {item.badge}
-                </span>
-              </Link>
-            );
-          })}
-
-          {/* ATAJOS ADMINISTRATIVOS */}
-          <div className="pt-3 border-t border-[#27272a] space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 px-2 block">
-              Accesos de Control
-            </span>
-            {adminShortcuts.filter(s => s.visible).map((shortcut) => {
-              const Icon = shortcut.icon;
+            {freeClubSections.map((sec) => {
+              const Icon = sec.icon;
               return (
                 <Link
-                  key={shortcut.href}
-                  href={shortcut.href}
+                  key={sec.id}
+                  href={sec.href}
                   onClick={onClose}
-                  className="w-full p-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-[#141926] flex items-center justify-between transition"
+                  className="group flex items-center justify-between p-2 rounded-xl bg-[#09090b] border border-[#27272a] text-zinc-300 hover:border-zinc-700 hover:text-white transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <Icon className="w-3.5 h-3.5 text-orange-400" />
-                    <span>{shortcut.label}</span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="p-1 rounded-lg bg-zinc-800 text-zinc-400 group-hover:text-[#d1fe17]">
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold block truncate leading-tight">
+                        {sec.label}
+                      </span>
+                      <span className="text-[8px] text-zinc-400 font-mono block truncate">
+                        {sec.sublabel}
+                      </span>
+                    </div>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-zinc-600" />
+                  <span className="text-[8px] font-mono px-1.5 py-0.2 rounded bg-[#1e1e24] text-zinc-400 shrink-0">
+                    {sec.badge}
+                  </span>
                 </Link>
               );
             })}
           </div>
-        </div>
 
-        {/* PIE DEL DRAWER: SESIÓN & SALIDA */}
-        <div className="p-3 border-t border-[#27272a] bg-[#090b12]">
-          {currentUserEmail ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-mono px-1">
-                <span className="text-zinc-400 truncate max-w-[170px]">
-                  {currentUserEmail}
-                </span>
-                <span className="text-[9px] text-[#d1fe17] font-bold">
-                  {currentUserRole || 'USUARIO'}
+          {/* GRUPO 2: ALPHA LAB PRO (SECCIÓN DE PAGO) */}
+          <div className="space-y-1.5 pt-1">
+            <div className="px-2 pb-0.5">
+              <span className="text-[9px] font-mono uppercase tracking-wider text-amber-400 font-extrabold flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                🐺 Alpha Lab Pro (De Paga)
+              </span>
+            </div>
+
+            {proSections.map((sec) => {
+              const Icon = sec.icon;
+              return (
+                <Link
+                  key={sec.id}
+                  href={sec.href}
+                  onClick={onClose}
+                  className="group flex items-center justify-between p-2.5 rounded-xl bg-gradient-to-r from-amber-950/40 via-[#18181b] to-[#121215] border border-amber-500/40 text-amber-200 hover:brightness-110 transition cursor-pointer shadow-lg shadow-amber-950/20"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="p-1.5 rounded-lg bg-amber-500/20 text-[#d1fe17]">
+                      <Icon className="w-4 h-4 shrink-0" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-black block truncate leading-tight text-white">
+                        {sec.label}
+                      </span>
+                      <span className="text-[8px] text-amber-300/80 font-mono block truncate">
+                        {sec.sublabel}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="text-[8px] font-mono font-bold px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-[#d1fe17] text-black shrink-0">
+                    {sec.badge}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* GRUPO 3: VISTAS PRIVILEGIADAS RBAC (TUTOR / COACH) */}
+          {roleSpecificLinks.some(r => r.visible) && (
+            <div className="space-y-1.5 pt-2 border-t border-[#27272a]/80">
+              <div className="px-2 pb-0.5">
+                <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-400 font-bold">
+                  Accesos Especiales RBAC
                 </span>
               </div>
-              <button
-                onClick={handleGlobalSignOut}
-                className="w-full py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center justify-center gap-2 transition"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Cerrar Sesión</span>
-              </button>
+
+              {roleSpecificLinks.filter(r => r.visible).map((link) => {
+                const Icon = link.icon;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={onClose}
+                    className="flex items-center justify-between p-2 rounded-xl bg-[#09090b] border border-[#27272a] text-zinc-400 hover:text-white transition"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Icon className="w-3.5 h-3.5 text-[#d1fe17] shrink-0" />
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold block truncate text-zinc-200">
+                          {link.label}
+                        </span>
+                        <span className="text-[8px] font-mono text-zinc-500 block truncate">
+                          {link.sublabel}
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
+                  </Link>
+                );
+              })}
             </div>
+          )}
+        </nav>
+
+        {/* PIE DEL DRAWER */}
+        <div className="p-3 border-t border-[#27272a] bg-[#121215]">
+          {currentUserEmail ? (
+            <button
+              onClick={handleGlobalSignOut}
+              className="w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-rose-950/60 border border-zinc-800 hover:border-rose-500/40 text-xs font-bold text-zinc-300 hover:text-rose-300 flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Cerrar Sesión</span>
+            </button>
           ) : (
             <Link
               href="/login"
               onClick={onClose}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#d1fe17] hover:bg-[#bcf00e] text-black font-extrabold text-xs flex items-center justify-center gap-2 transition shadow-md"
+              className="w-full py-2 px-3 rounded-xl bg-[#d1fe17] text-black text-xs font-black flex items-center justify-center gap-1.5 shadow-md shadow-lime-950/30 transition text-center"
             >
-              <span>Iniciar Sesión en el Club</span>
+              <span>Ingresar al Club</span>
             </Link>
           )}
         </div>
-      </div>
-    </div>
+      </aside>
+    </>
   );
 }

@@ -37,6 +37,7 @@ import BioimpedanceWizard from '@/components/BioimpedanceWizard';
 import MatchSheetScanner from '@/components/MatchSheetScanner';
 import WhatsAppAIEngine from '@/components/WhatsAppAIEngine';
 import CourtVisionHUD from '@/components/CourtVisionHUD';
+import ImmutableBaselinePanel from '@/components/coach/ImmutableBaselinePanel';
 import confetti from 'canvas-confetti';
 import { 
   PlusCircle, 
@@ -192,15 +193,17 @@ function CoachDashboardContent() {
             .from('profiles')
             .select('*')
             .eq('id', authUser.id)
-            .single();
+            .maybeSingle();
 
           const isDirector = 
             authUser.email === 'ricardo@wildwolves.mx' || 
             authUser.email === 'carlos@wildwolves.mx' ||
             authUser.email?.toLowerCase().includes('wildwolvescdmx');
 
-          const role = profile?.role || (isDirector ? 'superadmin' : 'coach');
-          if (isMounted) setCurrentRole(role === 'superadmin' ? 'superadmin' : 'coach');
+          const rawRole = (profile?.role || '').toLowerCase();
+          const isSuper = isDirector || rawRole === 'superadmin' || rawRole === 'owner_admin' || rawRole === 'admin';
+          const role = isSuper ? 'superadmin' : 'coach';
+          if (isMounted) setCurrentRole(role);
 
           if (typeof window !== 'undefined') {
             localStorage.setItem('ww_user_role', role);
@@ -657,6 +660,15 @@ function CoachDashboardContent() {
                 <Sparkles className="w-4 h-4 text-emerald-300" />
                 <span>5. Reportes IA & WhatsApp</span>
               </button>
+
+              <Link
+                href="/pwa?tab=portal_coach"
+                className="flex-1 min-w-[170px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-rose-950/40 text-rose-300 border border-rose-500/40 hover:brightness-110 transition cursor-pointer"
+                title="Abrir Combine Leaderboard y Scrimmage en Vivo"
+              >
+                <Crown className="w-4 h-4 text-rose-400" />
+                <span>6. Master HQ PWA</span>
+              </Link>
             </div>
 
             <div className="text-[11px] font-mono text-zinc-400 px-3 py-1 hidden xl:block">
@@ -789,6 +801,11 @@ function CoachDashboardContent() {
                 {/* Cancha Táctica Stitch Interactiva (Medidas Oficiales FIBA, Iluminación Radial y Desglose Biomecánico) */}
                 {selectedStudent && (
                   <div className="space-y-6">
+                    {/* PANEL DE EVALUACIONES DEPORTIVAS INMUTABLES (DÍA 1 VS DÍA 15-30) */}
+                    <ImmutableBaselinePanel
+                      athleteId={selectedStudent.id}
+                      athleteName={selectedStudent.fullName}
+                    />
                     {/* Cancha Táctica Stitch Interactiva (Medidas Oficiales FIBA, Iluminación Radial y Desglose Biomecánico) */}
                     {(() => {
                       const latestEv = selectedStudent.evaluations?.[0];
